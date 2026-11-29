@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}Participant Roster - {{ event.title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+    <!-- Header -->
+    <div class="card-modern p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <a href="{{ url_for('organizer_dashboard') }}" class="text-muted small"><i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Dashboard</a>
+                    <span class="text-muted">/</span>
+                    <span class="badge bg-light text-primary border">{{ event.category }}</span>
+                </div>
+                <h3 class="fw-bold mb-1">{{ event.title }} — Participant Roster</h3>
+                <p class="text-muted small mb-0">{{ event.date }} at {{ event.time }} • {{ event.venue }}</p>
+            </div>
+            
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('scan_attendance', event_id=event.event_id) }}" class="btn btn-primary">
+                    <i data-lucide="camera"></i>Open QR Scanner
+                </a>
+                <a href="{{ url_for('attendance_report', event_id=event.event_id) }}" class="btn btn-outline-custom">
+                    <i data-lucide="file-bar-chart"></i>Official Report
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attendance Summary KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="kpi-card-modern">
+                <div>
+                    <div class="kpi-label">Total Registered</div>
+                    <div class="kpi-value text-primary">{{ total_participants }}</div>
+                </div>
+                <div class="kpi-icon-bubble indigo">
+                    <i data-lucide="users"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card-modern">
+                <div>
+                    <div class="kpi-label">Present</div>
+                    <div class="kpi-value text-success">{{ attended_count }}</div>
+                </div>
+                <div class="kpi-icon-bubble emerald">
+                    <i data-lucide="check-circle-2"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card-modern">
+                <div>
+                    <div class="kpi-label">Pending / Absent</div>
+                    <div class="kpi-value text-danger">{{ total_participants - attended_count }}</div>
+                </div>
+                <div class="kpi-icon-bubble rose">
+                    <i data-lucide="clock"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Participants Table -->
+    <div class="table-container-modern">
+        <div class="p-3 p-md-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <i data-lucide="list" class="text-primary fs-5"></i>
+                <h5 class="fw-bold mb-0">Attendee Roster</h5>
+            </div>
+            <div class="input-group" style="max-width: 260px;">
+                <span class="input-group-text bg-white"><i data-lucide="search" style="width: 14px; height: 14px;"></i></span>
+                <input type="text" id="participantSearch" class="form-control form-control-sm" placeholder="Search name, email or token..." onkeyup="filterParticipants()">
+            </div>
+        </div>
+
+        {% if participants %}
+            <div class="table-responsive">
+                <table class="table-modern" id="participantTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">#</th>
+                            <th>Student Name</th>
+                            <th>Email Address</th>
+                            <th>Department</th>
+                            <th>QR Token</th>
+                            <th>Registered On</th>
+                            <th>Attendance</th>
+                            <th class="text-end">Manual Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in participants %}
+                            <tr>
+                                <td class="text-muted">{{ loop.index }}</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="avatar-circle" style="width: 32px; height: 32px; font-size: 0.8rem;">
+                                            {{ p.name[0] | upper }}
+                                        </div>
+                                        <strong class="text-dark">{{ p.name }}</strong>
+                                    </div>
+                                </td>
+                                <td>{{ p.email }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ p.department }}</span></td>
+                                <td><code class="small" style="color: var(--primary);">{{ p.qr_token }}</code></td>
+                                <td><small class="text-muted">{{ p.registered_at }}</small></td>
+                                <td>
+                                    {% if p.attendance_status == 'Present' %}
+                                        <span class="status-chip present">
+                                            <i data-lucide="check" style="width: 12px; height: 12px;"></i>Present
+                                        </span>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ p.marked_at }}</div>
+                                    {% else %}
+                                        <span class="status-chip pending">
+                                            <i data-lucide="clock" style="width: 12px; height: 12px;"></i>Pending
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <form method="POST" action="{{ url_for('manual_attendance_toggle', event_id=event.event_id) }}" class="d-inline">
+                                        <input type="hidden" name="registration_id" value="{{ p.registration_id }}">
+                                        {% if p.attendance_status == 'Present' %}
+                                            <input type="hidden" name="action" value="mark_absent">
+                                            <button type="submit" class="btn btn-sm btn-outline-custom text-danger" title="Unmark Attendance">
+                                                <i data-lucide="x" style="width: 14px; height: 14px;"></i>Unmark
+                                            </button>
+                                        {% else %}
+                                            <input type="hidden" name="action" value="mark_present">
+                                            <button type="submit" class="btn btn-sm btn-primary" title="Mark Present">
+                                                <i data-lucide="check" style="width: 14px; height: 14px;"></i>Mark Present
+                                            </button>
+                                        {% endif %}
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state-modern border-0">
+                <div class="empty-state-icon">
+                    <i data-lucide="users"></i>
+                </div>
+                <h6 class="fw-bold mb-1">No Participants Registered Yet</h6>
+                <p class="text-muted small mb-0">Registered students will automatically appear here in real-time.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function filterParticipants() {
+    const input = document.getElementById("participantSearch");
+    const filter = input.value.toUpperCase();
+    const table = document.getElementById("participantTable");
+    if (!table) return;
+    const tr = table.getElementsByTagName("tr");
+
+    for (let i = 1; i < tr.length; i++) {
+        const text = tr[i].innerText.toUpperCase();
+        tr[i].style.display = text.indexOf(filter) > -1 ? "" : "none";
+    }
+}
+</script>
+{% endblock %}

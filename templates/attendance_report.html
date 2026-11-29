@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Statement - {{ event.title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+    <!-- Action Bar -->
+    <div class="card-modern p-4 mb-4 no-print">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <a href="{{ url_for('organizer_dashboard') }}" class="text-muted small"><i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Dashboard</a>
+                    <span class="text-muted">/</span>
+                    <span class="role-badge badge-organizer">Official Ledger</span>
+                </div>
+                <h3 class="fw-bold mb-1">{{ event.title }} — Official Attendance Report</h3>
+                <p class="text-muted small mb-0">Formal participation statement generated for academic records and department review</p>
+            </div>
+            
+            <div class="d-flex gap-2">
+                <button onclick="window.print()" class="btn btn-primary">
+                    <i data-lucide="printer"></i>Print / Save PDF
+                </button>
+                <a href="{{ url_for('scan_attendance', event_id=event.event_id) }}" class="btn btn-outline-custom">
+                    <i data-lucide="camera"></i>Live Scanner
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Official Report Card (Print Friendly) -->
+    <div class="card-modern p-4 p-md-5 mb-4">
+        <!-- Formal Academic Header -->
+        <div class="border-bottom pb-4 mb-4 text-center">
+            <span class="badge bg-light text-primary border px-3 py-1 mb-2 fw-semibold" style="font-size: 0.75rem;">DEPARTMENT OF COMPUTER SCIENCE & ENGINEERING</span>
+            <h3 class="fw-bold text-dark mb-1">Official Event Participation & Attendance Statement</h3>
+            <p class="text-muted small mb-0">Event: <strong>{{ event.title }}</strong> | Venue: {{ event.venue }} | Date: {{ event.date }} ({{ event.time }})</p>
+            <p class="text-muted small mb-0">Faculty / Coordinator: <strong>{{ event.organizer_name }}</strong> ({{ event.organizer_dept }})</p>
+        </div>
+
+        <!-- Metric KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded-3 text-center border">
+                    <div class="small text-muted fw-semibold" style="font-size: 0.75rem;">Capacity</div>
+                    <div class="kpi-value text-dark" style="font-size: 1.8rem;">{{ stats.capacity }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded-3 text-center border">
+                    <div class="small text-muted fw-semibold" style="font-size: 0.75rem;">Total Registered</div>
+                    <div class="kpi-value text-primary" style="font-size: 1.8rem;">{{ stats.total_registered }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded-3 text-center border">
+                    <div class="small text-muted fw-semibold" style="font-size: 0.75rem;">Verified Present</div>
+                    <div class="kpi-value text-success" style="font-size: 1.8rem;">{{ stats.total_present }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded-3 text-center border">
+                    <div class="small text-muted fw-semibold" style="font-size: 0.75rem;">Turnout Percentage</div>
+                    <div class="kpi-value text-warning" style="font-size: 1.8rem;">{{ stats.turnout_pct }}%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detailed Attendee Table -->
+        <h5 class="fw-bold mb-3"><i data-lucide="users" class="text-primary me-2"></i>Participant Attendance Ledger</h5>
+        <div class="table-responsive mb-4">
+            <table class="table-modern border">
+                <thead>
+                    <tr>
+                        <th style="width: 50px;">#</th>
+                        <th>Student Name</th>
+                        <th>Email Address</th>
+                        <th>Department</th>
+                        <th>Registration Token</th>
+                        <th>Status</th>
+                        <th>Verified At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in attendees %}
+                        <tr>
+                            <td class="text-muted">{{ loop.index }}</td>
+                            <td><strong class="text-dark">{{ a.name }}</strong></td>
+                            <td>{{ a.email }}</td>
+                            <td><span class="badge bg-light text-dark border">{{ a.department }}</span></td>
+                            <td><code class="small" style="color: var(--primary);">{{ a.qr_token }}</code></td>
+                            <td>
+                                {% if a.status == 'Present' %}
+                                    <span class="status-chip present">
+                                        <i data-lucide="check" style="width: 12px; height: 12px;"></i>Present
+                                    </span>
+                                {% else %}
+                                    <span class="status-chip absent">
+                                        <i data-lucide="x" style="width: 12px; height: 12px;"></i>Absent
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td><small class="text-muted">{{ a.marked_at or '—' }}</small></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Official Signatures -->
+        <div class="row mt-5 pt-4 text-center">
+            <div class="col-4">
+                <div class="border-top pt-2 text-muted small fw-semibold">Student Event Coordinator</div>
+            </div>
+            <div class="col-4">
+                <div class="border-top pt-2 text-muted small fw-semibold">Faculty In-Charge</div>
+            </div>
+            <div class="col-4">
+                <div class="border-top pt-2 text-muted small fw-semibold">Head of Department (CSE)</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5 col-xl-4">
+            <!-- Auth Card -->
+            <div class="card-modern shadow-lg overflow-hidden border-0">
+                <!-- Header Banner -->
+                <div class="p-4 text-center bg-indigo text-white position-relative overflow-hidden" 
+                     style="background: linear-gradient(135deg, var(--primary) 0%, #3730A3 100%);">
+                    <div class="kpi-icon-bubble bg-white bg-opacity-20 text-white mx-auto mb-3" style="width: 56px; height: 56px;">
+                        <i data-lucide="shield-check" class="lucide-md"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">Welcome Back</h4>
+                    <p class="small text-white-50 mb-0">Sign in with your Gmail or college account</p>
+                </div>
+
+                <div class="p-4 p-sm-5 bg-white">
+                    {% if current_user %}
+                        <div class="alert alert-modern alert-info d-flex align-items-center gap-2 small mb-4 py-2">
+                            <i data-lucide="info" class="lucide-sm text-info flex-shrink-0"></i>
+                            <div>
+                                Signed in as <strong>{{ current_user.name }}</strong> ({{ current_user.role }}).
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <form method="POST" action="{{ url_for('login') }}">
+                        <div class="mb-3">
+                            <label for="email" class="form-label small fw-semibold text-muted">Email Address</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i data-lucide="mail" class="lucide-xs"></i>
+                                </span>
+                                <input type="email" 
+                                       class="form-control border-start-0 ps-0" 
+                                       id="email" 
+                                       name="email" 
+                                       value="{{ entered_email or '' }}" 
+                                       placeholder="name@gmail.com or campus.edu" 
+                                       required 
+                                       autofocus>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="password" class="form-label small fw-semibold text-muted mb-0">Password</label>
+                                <a href="{{ url_for('reset_password', email=entered_email or '') }}" 
+                                   class="small text-indigo text-decoration-none fw-medium">
+                                    Forgot Password?
+                                </a>
+                            </div>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i data-lucide="lock" class="lucide-xs"></i>
+                                </span>
+                                <input type="password" 
+                                       class="form-control border-start-0 ps-0" 
+                                       id="password" 
+                                       name="password" 
+                                       placeholder="Enter your password" 
+                                       required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-indigo w-100 py-2 fw-semibold rounded-3 shadow-sm d-inline-flex justify-content-center align-items-center gap-2 mb-3">
+                            <i data-lucide="log-in" class="lucide-sm"></i>Sign In to Dashboard
+                        </button>
+                    </form>
+
+                    <!-- Viva Demo Credentials Quick Fill -->
+                    <div class="p-3 rounded-3 mb-4 border" style="background: var(--bg-secondary);">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="small fw-bold text-dark d-inline-flex align-items-center">
+                                <i data-lucide="key" class="lucide-xs text-indigo me-1"></i>Demo Accounts (Viva)
+                            </span>
+                            <span class="badge bg-indigo-subtle text-indigo rounded-pill px-2 py-0">Click to fill</span>
+                        </div>
+                        <div class="d-grid gap-1 small">
+                            <button type="button" class="btn btn-sm btn-light border text-start d-flex justify-content-between align-items-center py-1"
+                                    onclick="fillLogin('admin@campus.edu', 'admin123')">
+                                <span><strong class="text-danger">Admin:</strong> admin@campus.edu</span>
+                                <span class="text-muted">admin123</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light border text-start d-flex justify-content-between align-items-center py-1"
+                                    onclick="fillLogin('organizer@campus.edu', 'password123')">
+                                <span><strong class="text-teal">Organizer:</strong> organizer@campus.edu</span>
+                                <span class="text-muted">password123</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light border text-start d-flex justify-content-between align-items-center py-1"
+                                    onclick="fillLogin('student@campus.edu', 'password123')">
+                                <span><strong class="text-indigo">Student:</strong> student@campus.edu</span>
+                                <span class="text-muted">password123</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="text-center pt-3 border-top">
+                        <p class="small text-muted mb-0">
+                            New student? 
+                            <a href="{{ url_for('register') }}" class="fw-semibold text-indigo text-decoration-none">
+                                Create Student Account
+                            </a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function fillLogin(email, pass) {
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = pass;
+}
+</script>
+{% endblock %}

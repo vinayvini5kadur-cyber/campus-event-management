@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Campus Event Management Platform{% endblock %}</title>
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom Modern CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+    <!-- Sticky Glassmorphic Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <div class="brand-icon">
+                    <i data-lucide="sparkles"></i>
+                </div>
+                <span>CampusEvents</span>
+            </a>
+            
+            <button class="navbar-toggler border-0 p-2 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+                <i data-lucide="menu" class="fs-4"></i>
+            </button>
+            
+            <div class="collapse navbar-collapse" id="navbarMain">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}"><i data-lucide="home"></i>Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('browse_events') }}"><i data-lucide="compass"></i>Explore</a>
+                    </li>
+                    {% if current_user %}
+                        {% if current_user.role == 'Student' %}
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('student_dashboard') }}"><i data-lucide="layout-grid"></i>Dashboard</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('my_events') }}"><i data-lucide="ticket"></i>My Passes</a>
+                            </li>
+                        {% elif current_user.role == 'Organizer' %}
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('organizer_dashboard') }}"><i data-lucide="layout-dashboard"></i>Organizer Portal</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('create_event') }}"><i data-lucide="plus-circle"></i>Publish Event</a>
+                            </li>
+                        {% elif current_user.role == 'Admin' %}
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('admin_dashboard') }}"><i data-lucide="shield-check"></i>Admin Hub</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('manage_users') }}"><i data-lucide="users"></i>Users</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('manage_events') }}"><i data-lucide="calendar"></i>Events</a>
+                            </li>
+                        {% endif %}
+                    {% endif %}
+                </ul>
+
+                <!-- Right Side Actions & User Menu -->
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
+                    {% if current_user %}
+                        <li class="nav-item dropdown">
+                            <div class="user-avatar-btn dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <div class="avatar-circle">
+                                    {{ current_user.name[0] | upper }}
+                                </div>
+                                <span class="d-none d-lg-inline fw-semibold fs-6">{{ current_user.name }}</span>
+                                <span class="role-badge badge-{{ current_user.role | lower }}">{{ current_user.role }}</span>
+                            </div>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 p-2 rounded-4" style="min-width: 230px;">
+                                <li class="px-3 py-2 border-bottom mb-1">
+                                    <small class="text-muted d-block" style="font-size: 0.75rem;">Signed in as</small>
+                                    <strong class="text-dark d-block text-truncate">{{ current_user.email }}</strong>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2" href="{{ url_for('student_profile') }}">
+                                        <i data-lucide="user" class="text-muted"></i>My Profile
+                                    </a>
+                                </li>
+                                {% if current_user.role == 'Student' %}
+                                    <li>
+                                        <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2" href="{{ url_for('my_events') }}">
+                                            <i data-lucide="ticket" class="text-muted"></i>My Registrations
+                                        </a>
+                                    </li>
+                                {% elif current_user.role == 'Organizer' %}
+                                    <li>
+                                        <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2" href="{{ url_for('organizer_dashboard') }}">
+                                            <i data-lucide="kanban" class="text-muted"></i>Manage Events
+                                        </a>
+                                    </li>
+                                {% elif current_user.role == 'Admin' %}
+                                    <li>
+                                        <a class="dropdown-item rounded-3 py-2 d-flex align-items-center gap-2" href="{{ url_for('admin_dashboard') }}">
+                                            <i data-lucide="sliders" class="text-muted"></i>Admin Controls
+                                        </a>
+                                    </li>
+                                {% endif %}
+                                <li><hr class="dropdown-divider my-1"></li>
+                                <li>
+                                    <a class="dropdown-item rounded-3 text-danger py-2 d-flex align-items-center gap-2" href="{{ url_for('logout') }}">
+                                        <i data-lucide="log-out"></i>Sign Out
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="btn btn-outline-custom btn-sm px-3" href="{{ url_for('login') }}">
+                                <i data-lucide="log-in"></i>Sign In
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="btn btn-primary btn-sm px-3" href="{{ url_for('register') }}">
+                                <i data-lucide="user-plus"></i>Student Register
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Notifications Container -->
+    <div class="container mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    {% set alert_type = 'success' if category in ['success'] else ('danger' if category in ['danger', 'error'] else ('warning' if category in ['warning'] else 'info')) %}
+                    <div class="alert alert-{{ alert_type }} alert-modern alert-dismissible fade show" role="alert">
+                        <i data-lucide="{% if alert_type == 'success' %}check-circle-2{% elif alert_type == 'danger' %}alert-circle{% elif alert_type == 'warning' %}alert-triangle{% else %}info{% endif %}" class="fs-5 flex-shrink-0"></i>
+                        <span class="flex-grow-1">{{ message }}</span>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer-modern mt-5">
+        <div class="container">
+            <div class="row gy-4 align-items-center">
+                <div class="col-md-6 text-center text-md-start">
+                    <div class="d-flex align-items-center justify-content-center justify-content-md-start gap-2 mb-2">
+                        <div class="brand-icon" style="width: 28px; height: 28px; font-size: 0.8rem;">
+                            <i data-lucide="sparkles"></i>
+                        </div>
+                        <span class="fw-bold fs-6 text-dark">Campus Event Platform</span>
+                    </div>
+                    <p class="small text-muted mb-0">Department of Computer Science & Engineering • Academic Project</p>
+                </div>
+                <div class="col-md-6 text-center text-md-end">
+                    <div class="d-flex justify-content-center justify-content-md-end gap-3 mb-2 small fw-medium">
+                        <a href="{{ url_for('index') }}" class="text-muted text-decoration-none">Home</a>
+                        <a href="{{ url_for('browse_events') }}" class="text-muted text-decoration-none">Events</a>
+                        <a href="{{ url_for('login') }}" class="text-muted text-decoration-none">Portal Login</a>
+                    </div>
+                    <div class="small text-light">&copy; {{ current_year }} CampusEvents. Powered by Flask, MySQL & Bootstrap.</div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 Bundle JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Custom Application JS -->
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script>
+        // Trigger Lucide icon parsing
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

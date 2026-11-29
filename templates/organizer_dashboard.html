@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Organizer Portal - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="dashboard-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="dashboard-sidebar">
+        <div class="sidebar-heading">Organizer Controls</div>
+        <a href="{{ url_for('organizer_dashboard') }}" class="sidebar-nav-item active">
+            <i data-lucide="layout-dashboard"></i>Dashboard
+        </a>
+        <a href="{{ url_for('create_event') }}" class="sidebar-nav-item">
+            <i data-lucide="plus-circle"></i>Publish Event
+        </a>
+        <a href="{{ url_for('browse_events') }}" class="sidebar-nav-item">
+            <i data-lucide="compass"></i>Browse All Events
+        </a>
+        
+        <div class="sidebar-heading">Account & System</div>
+        <a href="{{ url_for('student_profile') }}" class="sidebar-nav-item">
+            <i data-lucide="user"></i>My Profile
+        </a>
+        <a href="{{ url_for('logout') }}" class="sidebar-nav-item text-danger">
+            <i data-lucide="log-out"></i>Sign Out
+        </a>
+
+        <div class="mt-auto p-3 bg-light rounded-4 border">
+            <div class="small fw-bold text-dark mb-1">Need help scanning?</div>
+            <p class="small text-muted mb-2" style="font-size: 0.78rem;">Use any smartphone or laptop camera to verify passes at the entrance gate.</p>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="dashboard-main">
+        <!-- Top Header Card -->
+        <div class="card-modern p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <span class="role-badge badge-organizer mb-1">Coordinator Portal</span>
+                    <h3 class="fw-bold mb-1">Event Management & Coordination</h3>
+                    <p class="text-muted small mb-0">Oversee active events, track live gate scans, and manage participant rosters</p>
+                </div>
+                <a href="{{ url_for('create_event') }}" class="btn btn-primary btn-lg shadow">
+                    <i data-lucide="plus-circle"></i>Publish New Event
+                </a>
+            </div>
+        </div>
+
+        <!-- Metric KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card-modern">
+                    <div>
+                        <div class="kpi-label">Events Created</div>
+                        <div class="kpi-value text-primary">{{ stats.total_events }}</div>
+                    </div>
+                    <div class="kpi-icon-bubble indigo">
+                        <i data-lucide="calendar"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card-modern">
+                    <div>
+                        <div class="kpi-label">Total Registrations</div>
+                        <div class="kpi-value text-accent" style="color: var(--accent);">{{ stats.total_registrations }}</div>
+                    </div>
+                    <div class="kpi-icon-bubble teal">
+                        <i data-lucide="users"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card-modern">
+                    <div>
+                        <div class="kpi-label">Verified Attendance</div>
+                        <div class="kpi-value text-success">{{ stats.total_attended }}</div>
+                    </div>
+                    <div class="kpi-icon-bubble emerald">
+                        <i data-lucide="check-circle-2"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card-modern">
+                    <div>
+                        <div class="kpi-label">Overall Turnout</div>
+                        <div class="kpi-value text-warning">{{ stats.turnout_pct }}%</div>
+                    </div>
+                    <div class="kpi-icon-bubble amber">
+                        <i data-lucide="pie-chart"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Events Table Card -->
+        <div class="table-container-modern">
+            <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <i data-lucide="calendar" class="text-primary fs-5"></i>
+                    <h5 class="fw-bold mb-0">Managed Events</h5>
+                </div>
+                <span class="badge bg-light text-muted border">{{ events | length }} Active Events</span>
+            </div>
+
+            {% if events %}
+                <div class="table-responsive">
+                    <table class="table-modern">
+                        <thead>
+                            <tr>
+                                <th>Event Title</th>
+                                <th>Category</th>
+                                <th>Schedule</th>
+                                <th>Venue</th>
+                                <th>Registrations</th>
+                                <th>Attendance</th>
+                                <th>Status</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for evt in events %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold text-dark">{{ evt.title }}</div>
+                                        <small class="text-muted">By {{ evt.organizer_name }}</small>
+                                    </td>
+                                    <td><span class="badge bg-light text-dark border">{{ evt.category }}</span></td>
+                                    <td>
+                                        <div class="fw-semibold">{{ evt.date }}</div>
+                                        <small class="text-muted">{{ evt.time }}</small>
+                                    </td>
+                                    <td class="text-muted">{{ evt.venue }}</td>
+                                    <td>
+                                        <strong>{{ evt.reg_count }} / {{ evt.capacity }}</strong>
+                                    </td>
+                                    <td>
+                                        <span class="status-chip present">
+                                            <i data-lucide="check" style="width: 12px; height: 12px;"></i>{{ evt.attended_count }} Present
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="status-chip {% if evt.status == 'Open' %}open{% elif evt.status == 'Closed' %}pending{% else %}absent{% endif %}">
+                                            {{ evt.status }}
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <div class="btn-group btn-group-sm">
+                                            <a href="{{ url_for('scan_attendance', event_id=evt.event_id) }}" class="btn btn-primary" title="Launch QR Camera Scanner">
+                                                <i data-lucide="camera"></i>Scan
+                                            </a>
+                                            <a href="{{ url_for('view_participants', event_id=evt.event_id) }}" class="btn btn-outline-custom" title="View Participants">
+                                                <i data-lucide="users"></i>Roster
+                                            </a>
+                                            <a href="{{ url_for('attendance_report', event_id=evt.event_id) }}" class="btn btn-outline-custom" title="Attendance Report">
+                                                <i data-lucide="file-bar-chart"></i>Report
+                                            </a>
+                                            <a href="{{ url_for('edit_event', event_id=evt.event_id) }}" class="btn btn-outline-custom" title="Edit Event">
+                                                <i data-lucide="edit-3"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state-modern border-0">
+                    <div class="empty-state-icon">
+                        <i data-lucide="calendar-plus"></i>
+                    </div>
+                    <h5 class="fw-bold mb-1">No Events Published Yet</h5>
+                    <p class="text-muted small mb-3">Publish your first campus event to begin accepting student registrations.</p>
+                    <a href="{{ url_for('create_event') }}" class="btn btn-primary">
+                        <i data-lucide="plus-circle" class="me-1"></i>Publish Event Now
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}

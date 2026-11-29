@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}My Event Passes - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="card-modern p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="text-primary fw-bold text-uppercase small" style="font-size: 0.75rem; letter-spacing: 0.06em;">Digital Wallet</span>
+                <h3 class="fw-bold mb-1">My Registered Event Passes</h3>
+                <p class="text-muted small mb-0">Present your digital QR passes at campus entry gates or manage registrations</p>
+            </div>
+            <a href="{{ url_for('browse_events') }}" class="btn btn-primary">
+                <i data-lucide="compass"></i>Browse More Events
+            </a>
+        </div>
+    </div>
+
+    {% if registrations %}
+        <div class="row g-4">
+            {% for reg in registrations %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card-modern h-100 d-flex flex-column">
+                        <div class="event-banner-modern category-{{ reg.category }}">
+                            <span class="event-category-badge">{{ reg.category }}</span>
+                            <div class="float-end">
+                                {% if reg.attendance_status == 'Present' %}
+                                    <span class="status-chip present">
+                                        <i data-lucide="check-circle" style="width: 12px; height: 12px;"></i>Attended
+                                    </span>
+                                {% else %}
+                                    <span class="status-chip pending">
+                                        <i data-lucide="clock" style="width: 12px; height: 12px;"></i>Confirmed
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="p-4 d-flex flex-column flex-grow-1">
+                            <h5 class="fw-bold mb-2 text-dark text-truncate" title="{{ reg.title }}">{{ reg.title }}</h5>
+
+                            <div class="event-meta-row mb-3">
+                                <div class="event-meta-item">
+                                    <i data-lucide="calendar"></i>
+                                    <span>{{ reg.date }} at {{ reg.time }}</span>
+                                </div>
+                                <div class="event-meta-item">
+                                    <i data-lucide="map-pin"></i>
+                                    <span class="text-truncate">{{ reg.venue }}</span>
+                                </div>
+                                <div class="event-meta-item">
+                                    <i data-lucide="user"></i>
+                                    <span class="text-truncate">Organizer: {{ reg.organizer_name }}</span>
+                                </div>
+                            </div>
+
+                            <!-- QR Code Preview Box -->
+                            <div class="text-center p-3 bg-light rounded-4 border mb-3">
+                                <div class="ticket-qr-container my-1 p-2 bg-white rounded-3 border d-inline-block shadow-sm">
+                                    <img src="{{ reg.qr_image_url }}" alt="QR Code Ticket" style="max-width: 130px;" class="img-fluid">
+                                </div>
+                                <div class="ticket-token-pill mt-2" style="font-size: 0.78rem; padding: 0.25rem 0.65rem;">
+                                    {{ reg.qr_token }}
+                                </div>
+                            </div>
+
+                            <div class="mt-auto d-flex gap-2">
+                                <a href="{{ url_for('view_ticket', qr_token=reg.qr_token) }}" class="btn btn-primary btn-sm flex-grow-1">
+                                    <i data-lucide="qr-code"></i>Open Digital Pass
+                                </a>
+
+                                {% if not reg.attendance_status %}
+                                    <form method="POST" action="{{ url_for('cancel_registration', registration_id=reg.registration_id) }}" onsubmit="return confirm('Cancel this registration? This seat will be released.');">
+                                        <button type="submit" class="btn btn-outline-custom text-danger btn-sm p-2" title="Cancel Registration">
+                                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state-modern">
+            <div class="empty-state-icon">
+                <i data-lucide="ticket"></i>
+            </div>
+            <h5 class="fw-bold mb-1">No Event Passes Found</h5>
+            <p class="text-muted small mb-3">You haven't registered for any campus events yet. Explore open events and reserve your pass.</p>
+            <a href="{{ url_for('browse_events') }}" class="btn btn-primary">
+                <i data-lucide="compass" class="me-1"></i>Explore Events
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

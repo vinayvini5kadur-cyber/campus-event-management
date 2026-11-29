@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Welcome Header Card -->
+    <div class="card-modern p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="avatar-circle" style="width: 56px; height: 56px; font-size: 1.4rem;">
+                    {{ current_user.name[0] | upper }}
+                </div>
+                <div>
+                    <span class="role-badge badge-student mb-1">Student Portal</span>
+                    <h3 class="fw-bold mb-0">Welcome back, {{ current_user.name }}!</h3>
+                    <p class="text-muted small mb-0">{{ current_user.department }} • {{ current_user.email }}</p>
+                </div>
+            </div>
+            
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('browse_events') }}" class="btn btn-primary">
+                    <i data-lucide="compass"></i>Explore Events
+                </a>
+                <a href="{{ url_for('my_events') }}" class="btn btn-outline-custom">
+                    <i data-lucide="ticket"></i>My Event Passes
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="kpi-card-modern">
+                <div>
+                    <div class="kpi-label">Registered Events</div>
+                    <div class="kpi-value text-primary">{{ stats.total_registered }}</div>
+                </div>
+                <div class="kpi-icon-bubble indigo">
+                    <i data-lucide="ticket"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card-modern">
+                <div>
+                    <div class="kpi-label">Verified Attended</div>
+                    <div class="kpi-value text-success">{{ stats.attended_events }}</div>
+                </div>
+                <div class="kpi-icon-bubble emerald">
+                    <i data-lucide="check-circle-2"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card-modern">
+                <div>
+                    <div class="kpi-label">Upcoming Sessions</div>
+                    <div class="kpi-value text-warning">{{ stats.upcoming_count }}</div>
+                </div>
+                <div class="kpi-icon-bubble amber">
+                    <i data-lucide="calendar-clock"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- My Active Registrations (Left) -->
+        <div class="col-lg-8">
+            <div class="card-modern h-100">
+                <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <i data-lucide="ticket" class="text-primary fs-5"></i>
+                        <h5 class="fw-bold mb-0">Active Passes & Schedule</h5>
+                    </div>
+                    <a href="{{ url_for('my_events') }}" class="small fw-semibold text-primary">View All</a>
+                </div>
+                
+                <div class="p-0">
+                    {% if registrations %}
+                        <div class="table-responsive">
+                            <table class="table-modern">
+                                <thead>
+                                    <tr>
+                                        <th>Event</th>
+                                        <th>Schedule</th>
+                                        <th>Venue</th>
+                                        <th>Attendance</th>
+                                        <th class="text-end">Pass</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for reg in registrations %}
+                                        <tr>
+                                            <td>
+                                                <div class="fw-bold text-dark">{{ reg.title }}</div>
+                                                <span class="badge bg-light text-muted border small">{{ reg.category }}</span>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold">{{ reg.date }}</div>
+                                                <small class="text-muted">{{ reg.time }}</small>
+                                            </td>
+                                            <td class="text-muted">{{ reg.venue }}</td>
+                                            <td>
+                                                {% if reg.attendance_status == 'Present' %}
+                                                    <span class="status-chip present">
+                                                        <i data-lucide="check" style="width: 12px; height: 12px;"></i>Present
+                                                    </span>
+                                                {% else %}
+                                                    <span class="status-chip pending">
+                                                        <i data-lucide="clock" style="width: 12px; height: 12px;"></i>Confirmed
+                                                    </span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end">
+                                                <a href="{{ url_for('view_ticket', qr_token=reg.qr_token) }}" class="btn btn-outline-custom btn-sm">
+                                                    <i data-lucide="qr-code"></i>Pass
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="empty-state-modern border-0">
+                            <div class="empty-state-icon">
+                                <i data-lucide="ticket"></i>
+                            </div>
+                            <h6 class="fw-bold mb-1">No Active Passes</h6>
+                            <p class="text-muted small mb-3">Browse upcoming college events to reserve your seat and get a digital pass.</p>
+                            <a href="{{ url_for('browse_events') }}" class="btn btn-primary btn-sm">Find Events</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Recommended Events (Right) -->
+        <div class="col-lg-4">
+            <div class="card-modern h-100">
+                <div class="p-3 p-md-4 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <i data-lucide="sparkles" class="text-warning fs-5"></i>
+                        <h5 class="fw-bold mb-0">Recommended for You</h5>
+                    </div>
+                </div>
+                
+                <div class="p-3">
+                    {% if recommended_events %}
+                        <div class="d-flex flex-column gap-3">
+                            {% for evt in recommended_events %}
+                                <div class="p-3 rounded-3 border bg-light">
+                                    <div class="d-flex justify-content-between align-items-start mb-1">
+                                        <span class="event-category-badge" style="font-size: 0.7rem; padding: 0.2rem 0.5rem;">{{ evt.category }}</span>
+                                        <small class="text-muted fw-semibold">{{ evt.date }}</small>
+                                    </div>
+                                    <h6 class="fw-bold text-dark mt-2 mb-1 text-truncate" title="{{ evt.title }}">{{ evt.title }}</h6>
+                                    <p class="small text-muted mb-2 text-truncate"><i data-lucide="map-pin" style="width: 12px; height: 12px;" class="me-1"></i>{{ evt.venue }}</p>
+                                    
+                                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                        <small class="text-muted">{{ evt.capacity - evt.reg_count }} spots left</small>
+                                        <a href="{{ url_for('event_details', event_id=evt.event_id) }}" class="btn btn-primary btn-sm py-1 px-2" style="font-size: 0.8rem;">
+                                            Register
+                                        </a>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4 text-muted small">
+                            <i data-lucide="check-circle" class="d-block mx-auto mb-1 text-success fs-3"></i>
+                            You are registered for all available upcoming sessions!
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

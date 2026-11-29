@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}{{ event.title }} - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="{{ url_for('browse_events') }}" class="text-muted"><i data-lucide="arrow-left" style="width: 14px; height: 14px;" class="me-1"></i>Back to Events</a></li>
+            <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">{{ event.title }}</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <!-- Event Main Content (Left) -->
+        <div class="col-lg-8">
+            <div class="card-modern overflow-hidden mb-4">
+                <div class="event-banner-modern category-{{ event.category }} p-4 d-flex align-items-center justify-content-between text-white" style="height: 200px;">
+                    <div>
+                        <span class="event-category-badge mb-2 d-inline-block">{{ event.category }}</span>
+                        <h2 class="fw-bold mb-0 text-white" style="font-size: 2rem;">{{ event.title }}</h2>
+                    </div>
+                </div>
+
+                <div class="p-4 p-md-5">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <i data-lucide="file-text" class="text-primary fs-5"></i>
+                        <h5 class="fw-bold mb-0">About This Event</h5>
+                    </div>
+                    <div class="text-muted" style="white-space: pre-line; line-height: 1.8; font-size: 0.98rem;">{{ event.description }}</div>
+
+                    <hr class="my-4" style="border-color: var(--border-color);">
+
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <i data-lucide="user-check" class="text-primary fs-5"></i>
+                        <h5 class="fw-bold mb-0">Organizer Profile</h5>
+                    </div>
+                    
+                    <div class="d-flex align-items-center gap-3 p-3 bg-light rounded-4 border">
+                        <div class="avatar-circle" style="width: 52px; height: 52px; font-size: 1.3rem;">
+                            {{ event.organizer_name[0] | upper }}
+                        </div>
+                        <div>
+                            <div class="fw-bold fs-6 text-dark">{{ event.organizer_name }}</div>
+                            <div class="text-muted small">{{ event.organizer_dept }} • {{ event.organizer_email }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action / Booking Sidebar (Right) -->
+        <div class="col-lg-4">
+            <div class="card-modern sticky-top" style="top: 85px;">
+                <div class="p-4">
+                    <h5 class="fw-bold mb-3">Event Schedule & Access</h5>
+
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        <div class="d-flex align-items-center gap-3 p-2 rounded-3 bg-light">
+                            <div class="kpi-icon-bubble indigo" style="width: 42px; height: 42px;">
+                                <i data-lucide="calendar"></i>
+                            </div>
+                            <div>
+                                <small class="text-muted d-block" style="font-size: 0.75rem;">Date</small>
+                                <strong class="text-dark">{{ event.date }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 p-2 rounded-3 bg-light">
+                            <div class="kpi-icon-bubble teal" style="width: 42px; height: 42px;">
+                                <i data-lucide="clock"></i>
+                            </div>
+                            <div>
+                                <small class="text-muted d-block" style="font-size: 0.75rem;">Time</small>
+                                <strong class="text-dark">{{ event.time }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 p-2 rounded-3 bg-light">
+                            <div class="kpi-icon-bubble rose" style="width: 42px; height: 42px;">
+                                <i data-lucide="map-pin"></i>
+                            </div>
+                            <div class="text-truncate">
+                                <small class="text-muted d-block" style="font-size: 0.75rem;">Venue</small>
+                                <strong class="text-dark text-truncate d-block">{{ event.venue }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="p-3 rounded-3 border">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <small class="text-muted fw-semibold">Capacity Availability</small>
+                                <strong class="small">{{ event.reg_count }} / {{ event.capacity }}</strong>
+                            </div>
+                            {% set pct = (event.reg_count / event.capacity * 100) | round if event.capacity > 0 else 0 %}
+                            <div class="progress-modern mb-2">
+                                <div class="progress-bar {% if pct >= 100 %}is-full{% endif %}" style="width: {{ pct }}%"></div>
+                            </div>
+                            <small class="text-muted d-block text-end"><strong>{{ spots_left }}</strong> spots remaining</small>
+                        </div>
+                    </div>
+
+                    <!-- Registration Action Button -->
+                    {% if is_registered %}
+                        <div class="alert alert-success alert-modern text-center p-3 mb-3">
+                            <div>
+                                <i data-lucide="check-circle-2" class="text-success fs-3 d-block mx-auto mb-1"></i>
+                                <strong>You're Registered!</strong>
+                                <p class="small text-muted mb-0 mt-1">Your seat is confirmed. Present your digital QR ticket at the gate.</p>
+                            </div>
+                        </div>
+                        <a href="{{ url_for('view_ticket', qr_token=user_registration.qr_token) }}" class="btn btn-primary w-100 py-3 fw-bold">
+                            <i data-lucide="qr-code"></i>View My Digital Pass
+                        </a>
+                    {% elif spots_left == 0 %}
+                        <div class="alert alert-danger alert-modern text-center p-3 mb-0">
+                            <div>
+                                <i data-lucide="alert-circle" class="text-danger fs-3 d-block mx-auto mb-1"></i>
+                                <strong>Capacity Reached</strong>
+                                <p class="small text-muted mb-0 mt-1">Registration is currently full for this session.</p>
+                            </div>
+                        </div>
+                    {% elif current_user and current_user.role == 'Student' %}
+                        <form method="POST" action="{{ url_for('register_for_event', event_id=event.event_id) }}">
+                            <button type="submit" class="btn btn-primary w-100 py-3 fw-bold">
+                                <i data-lucide="ticket"></i>Register for Event
+                            </button>
+                        </form>
+                    {% elif not current_user %}
+                        <a href="{{ url_for('login', next=request.path) }}" class="btn btn-primary w-100 py-3 fw-bold">
+                            <i data-lucide="log-in"></i>Sign In to Register
+                        </a>
+                    {% else %}
+                        <div class="alert alert-info alert-modern small text-center p-2 mb-0">
+                            <i data-lucide="info"></i>Signed in as <strong>{{ current_user.role }}</strong>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

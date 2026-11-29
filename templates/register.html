@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Student Registration - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-7 col-xl-6">
+            <!-- Registration Card -->
+            <div class="card-modern shadow-lg overflow-hidden border-0">
+                <!-- Header Banner -->
+                <div class="p-4 text-center bg-indigo text-white position-relative overflow-hidden"
+                     style="background: linear-gradient(135deg, var(--primary) 0%, #3730A3 100%);">
+                    <div class="kpi-icon-bubble bg-white bg-opacity-20 text-white mx-auto mb-3" style="width: 56px; height: 56px;">
+                        <i data-lucide="user-plus" class="lucide-md"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1">Create Student Account</h4>
+                    <p class="small text-white-50 mb-0">Join campus events, get personalized QR passes & live updates</p>
+                </div>
+
+                <div class="p-4 p-sm-5 bg-white">
+                    {% if current_user %}
+                        <div class="alert alert-modern alert-info d-flex align-items-center gap-2 small mb-4 py-2">
+                            <i data-lucide="info" class="lucide-sm text-info flex-shrink-0"></i>
+                            <div>
+                                Signed in as <strong>{{ current_user.name }}</strong> ({{ current_user.email }}).
+                                Registering below creates and switches to your new student profile.
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <form method="POST" action="{{ url_for('register') }}">
+                        <!-- Full Name -->
+                        <div class="mb-3">
+                            <label for="name" class="form-label small fw-semibold text-muted">Full Name <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i data-lucide="user" class="lucide-xs"></i>
+                                </span>
+                                <input type="text" 
+                                       class="form-control border-start-0 ps-0" 
+                                       id="name" 
+                                       name="name" 
+                                       value="{{ name or '' }}" 
+                                       placeholder="e.g. Vinay Kumar" 
+                                       required 
+                                       autofocus>
+                            </div>
+                        </div>
+
+                        <!-- Email Address -->
+                        <div class="mb-3">
+                            <label for="email" class="form-label small fw-semibold text-muted">Email Address (Gmail or Campus) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i data-lucide="mail" class="lucide-xs"></i>
+                                </span>
+                                <input type="email" 
+                                       class="form-control border-start-0 ps-0" 
+                                       id="email" 
+                                       name="email" 
+                                       value="{{ email or '' }}" 
+                                       placeholder="yourname@gmail.com" 
+                                       required>
+                            </div>
+                            <div class="form-text small text-muted">Personal Gmail accounts are fully supported for registration and instant login.</div>
+                        </div>
+
+                        <!-- Department & Phone -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-7">
+                                <label for="department" class="form-label small fw-semibold text-muted">Department <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted">
+                                        <i data-lucide="book-open" class="lucide-xs"></i>
+                                    </span>
+                                    <select class="form-select border-start-0 ps-0" id="department" name="department" required>
+                                        <option value="Computer Science & Engineering" {% if department == 'Computer Science & Engineering' or not department %}selected{% endif %}>Computer Science & Eng</option>
+                                        <option value="Information Technology" {% if department == 'Information Technology' %}selected{% endif %}>Information Technology</option>
+                                        <option value="Electronics & Communication" {% if department == 'Electronics & Communication' %}selected{% endif %}>Electronics & Comm</option>
+                                        <option value="Mechanical Engineering" {% if department == 'Mechanical Engineering' %}selected{% endif %}>Mechanical Eng</option>
+                                        <option value="Civil Engineering" {% if department == 'Civil Engineering' %}selected{% endif %}>Civil Eng</option>
+                                        <option value="Electrical Engineering" {% if department == 'Electrical Engineering' %}selected{% endif %}>Electrical Eng</option>
+                                        <option value="Management Studies" {% if department == 'Management Studies' %}selected{% endif %}>Management Studies</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <label for="phone" class="form-label small fw-semibold text-muted">Contact Phone</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted">
+                                        <i data-lucide="phone" class="lucide-xs"></i>
+                                    </span>
+                                    <input type="tel" 
+                                           class="form-control border-start-0 ps-0" 
+                                           id="phone" 
+                                           name="phone" 
+                                           value="{{ phone or '' }}" 
+                                           placeholder="9876543210">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Password & Confirm Password -->
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="password" class="form-label small fw-semibold text-muted">Password <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted">
+                                        <i data-lucide="lock" class="lucide-xs"></i>
+                                    </span>
+                                    <input type="password" 
+                                           class="form-control border-start-0 ps-0" 
+                                           id="password" 
+                                           name="password" 
+                                           placeholder="Min 6 characters" 
+                                           required 
+                                           minlength="6">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="confirm_password" class="form-label small fw-semibold text-muted">Confirm Password <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted">
+                                        <i data-lucide="check-circle-2" class="lucide-xs"></i>
+                                    </span>
+                                    <input type="password" 
+                                           class="form-control border-start-0 ps-0" 
+                                           id="confirm_password" 
+                                           name="confirm_password" 
+                                           placeholder="Repeat password" 
+                                           required 
+                                           minlength="6">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Role Info Notice -->
+                        <div class="alert alert-secondary small d-flex align-items-center gap-2 mb-4 py-2">
+                            <i data-lucide="shield-check" class="lucide-sm text-indigo flex-shrink-0"></i>
+                            <div>
+                                Newly registered accounts are granted instantaneous <strong>Student</strong> access with zero approval wait.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-indigo w-100 py-2 fw-semibold rounded-3 shadow-sm d-inline-flex justify-content-center align-items-center gap-2 mb-3">
+                            <i data-lucide="user-check" class="lucide-sm"></i>Complete Student Registration
+                        </button>
+                    </form>
+
+                    <div class="text-center pt-3 border-top">
+                        <p class="small text-muted mb-0">
+                            Already registered? 
+                            <a href="{{ url_for('login') }}" class="fw-semibold text-indigo text-decoration-none">
+                                Sign In Here
+                            </a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

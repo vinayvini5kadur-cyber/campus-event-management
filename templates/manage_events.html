@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Global Event Management - Admin Console{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a href="{{ url_for('admin_dashboard') }}" class="text-decoration-none text-muted small d-inline-flex align-items-center">
+                    <i data-lucide="arrow-left" class="lucide-xs me-1"></i> Dashboard
+                </a>
+                <span class="text-muted small">•</span>
+                <span class="badge bg-danger-subtle text-danger rounded-pill">Global Event Moderation</span>
+            </div>
+            <h2 class="fw-bold mb-1" style="color: var(--text-main);">Campus Event Catalog</h2>
+            <p class="text-muted small mb-0">Oversee, audit, and moderate all events published across all departments</p>
+        </div>
+        <a href="{{ url_for('create_event') }}" class="btn btn-indigo d-inline-flex align-items-center shadow-sm">
+            <i data-lucide="plus-circle" class="lucide-sm me-2"></i>Publish Event as Admin
+        </a>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="card-modern p-3 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted small fw-semibold">Total Events:</span>
+                <span class="badge bg-indigo-subtle text-indigo rounded-pill">{{ events|length }}</span>
+            </div>
+            <div class="input-group" style="max-width: 320px;">
+                <span class="input-group-text bg-white border-end-0">
+                    <i data-lucide="search" class="lucide-xs text-muted"></i>
+                </span>
+                <input type="text" id="adminEventFilter" class="form-control border-start-0 ps-0" placeholder="Search event, organizer, venue...">
+            </div>
+        </div>
+    </div>
+
+    <!-- Events Table Card -->
+    <div class="card-modern overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="adminEventsTable">
+                <thead class="table-light">
+                    <tr class="text-muted small">
+                        <th>Event Details</th>
+                        <th>Organizer</th>
+                        <th>Category</th>
+                        <th>Date & Time</th>
+                        <th>Venue</th>
+                        <th>Registrations</th>
+                        <th>Attendance</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for evt in events %}
+                        <tr class="event-row">
+                            <td>
+                                <div class="fw-bold text-dark event-title">
+                                    <a href="{{ url_for('event_details', event_id=evt.event_id) }}" class="text-dark text-decoration-none">
+                                        {{ evt.title }}
+                                    </a>
+                                </div>
+                                <small class="text-muted">ID: #{{ evt.event_id }}</small>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="avatar-circle-sm bg-teal-subtle text-teal fw-semibold">
+                                        {{ evt.organizer_name[:2]|upper }}
+                                    </div>
+                                    <span class="small fw-medium event-organizer">{{ evt.organizer_name }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ evt.category }}</span>
+                            </td>
+                            <td>
+                                <div class="small fw-medium">{{ evt.date }}</div>
+                                <small class="text-muted">{{ evt.time }}</small>
+                            </td>
+                            <td>
+                                <span class="small text-muted event-venue">{{ evt.venue }}</span>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column" style="min-width: 110px;">
+                                    <div class="d-flex justify-content-between small mb-1">
+                                        <span class="fw-semibold">{{ evt.reg_count }}</span>
+                                        <span class="text-muted">/ {{ evt.capacity }}</span>
+                                    </div>
+                                    <div class="progress" style="height: 6px;">
+                                        <div class="progress-bar {% if evt.reg_count >= evt.capacity %}bg-danger{% else %}bg-indigo{% endif %}" 
+                                             role="progressbar" 
+                                             style="width: {{ ((evt.reg_count / evt.capacity * 100)|round(0)) if evt.capacity > 0 else 0 }}%">
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">
+                                    <i data-lucide="check" class="lucide-xs me-1"></i>{{ evt.attended_count }} Checked in
+                                </span>
+                            </td>
+                            <td>
+                                {% if evt.status == 'Open' %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">
+                                        <span class="badge-status-dot bg-success me-1"></span>Open
+                                    </span>
+                                {% elif evt.status == 'Closed' %}
+                                    <span class="badge bg-secondary-subtle text-muted border rounded-pill px-2 py-1">Closed</span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1">Cancelled</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{{ url_for('view_participants', event_id=evt.event_id) }}" 
+                                       class="btn btn-sm btn-outline-secondary rounded-circle p-1" 
+                                       title="Manage Participants">
+                                        <i data-lucide="users" class="lucide-xs"></i>
+                                    </a>
+                                    <a href="{{ url_for('scan_attendance', event_id=evt.event_id) }}" 
+                                       class="btn btn-sm btn-outline-teal rounded-circle p-1" 
+                                       title="Scan QR Attendance">
+                                        <i data-lucide="scan" class="lucide-xs"></i>
+                                    </a>
+                                    <a href="{{ url_for('edit_event', event_id=evt.event_id) }}" 
+                                       class="btn btn-sm btn-outline-secondary rounded-circle p-1" 
+                                       title="Edit Event">
+                                        <i data-lucide="edit-3" class="lucide-xs"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                <i data-lucide="calendar" class="lucide-lg mb-2 opacity-50"></i>
+                                <div>No events found in the system catalog.</div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const filterInput = document.getElementById('adminEventFilter');
+    if (filterInput) {
+        filterInput.addEventListener('keyup', function() {
+            const query = this.value.toLowerCase();
+            const rows = document.querySelectorAll('.event-row');
+            rows.forEach(row => {
+                const title = row.querySelector('.event-title')?.innerText.toLowerCase() || '';
+                const organizer = row.querySelector('.event-organizer')?.innerText.toLowerCase() || '';
+                const venue = row.querySelector('.event-venue')?.innerText.toLowerCase() || '';
+                if (title.includes(query) || organizer.includes(query) || venue.includes(query)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

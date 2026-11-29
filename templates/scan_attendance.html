@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Live QR Attendance Gate - {{ event.title }}{% endblock %}
+
+{% block extra_head %}
+<!-- HTML5-QRCode Scanner Library -->
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+    <!-- Header -->
+    <div class="card-modern p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <a href="{{ url_for('organizer_dashboard') }}" class="text-muted small"><i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i> Dashboard</a>
+                    <span class="text-muted">/</span>
+                    <span class="role-badge badge-organizer">Live Attendance Gate</span>
+                </div>
+                <h3 class="fw-bold mb-1"><i data-lucide="camera" class="text-primary me-2"></i>QR Code Attendance Scanner</h3>
+                <p class="text-muted small mb-0">Event: <strong>{{ event.title }}</strong> | {{ event.date }} at {{ event.venue }}</p>
+            </div>
+            
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('view_participants', event_id=event.event_id) }}" class="btn btn-outline-custom">
+                    <i data-lucide="users"></i>View Roster
+                </a>
+                <a href="{{ url_for('attendance_report', event_id=event.event_id) }}" class="btn btn-outline-custom">
+                    <i data-lucide="file-bar-chart"></i>Report
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Scanner Alert Box -->
+    <div id="scan-result-alert" style="display: none;" class="mb-4"></div>
+
+    <div class="row g-4">
+        <!-- Camera Scanner Area (Left) -->
+        <div class="col-lg-5">
+            <div class="card-modern overflow-hidden mb-4">
+                <div class="p-3 bg-dark text-white d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <i data-lucide="video" class="text-primary"></i>
+                        <h6 class="fw-bold mb-0">Camera Viewfinder</h6>
+                    </div>
+                    <span class="status-chip absent p-1 px-2" style="font-size: 0.72rem; animation: pulse 1.5s infinite;">LIVE SCANNING</span>
+                </div>
+                
+                <div class="p-4 text-center">
+                    <!-- Scanner Viewport with Laser Animation -->
+                    <div class="scanner-card-modern mb-3">
+                        <div class="scanner-viewport">
+                            <div id="qr-reader" data-event-id="{{ event.event_id }}"></div>
+                            <div class="scanner-laser"></div>
+                        </div>
+                    </div>
+
+                    <div id="camera-fallback-msg" class="alert alert-modern alert-info small text-start mb-3" style="display: none;">
+                        <i data-lucide="info"></i>
+                        Camera access unavailable or blocked. You can enter student pass tokens directly below.
+                    </div>
+
+                    <!-- Manual Input Fallback -->
+                    <div class="p-3 rounded-4 border bg-light text-start">
+                        <label for="manual_qr_token" class="form-label small fw-bold text-muted text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+                            <i data-lucide="keyboard" style="width: 14px; height: 14px;" class="me-1"></i>Manual Token Entry / Barcode Scanner
+                        </label>
+                        <form id="manual-attendance-form" class="d-flex gap-2">
+                            <input type="text" id="manual_qr_token" class="form-control" placeholder="EVT-XXXX-XXXX" required>
+                            <button type="submit" id="manual-submit-btn" class="btn btn-primary text-nowrap">
+                                <i data-lucide="check-circle"></i>Mark
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gate Statistics Card -->
+            <div class="card-modern p-4">
+                <div class="small fw-bold text-muted text-uppercase mb-3" style="font-size: 0.75rem; letter-spacing: 0.08em;">Live Gate Progress</div>
+                <div class="d-flex justify-content-around text-center">
+                    <div>
+                        <div class="kpi-value text-dark" style="font-size: 1.8rem;">{{ total_registered }}</div>
+                        <small class="text-muted fw-semibold">Registered</small>
+                    </div>
+                    <div class="border-start"></div>
+                    <div>
+                        <div class="kpi-value text-success" id="counter-present" style="font-size: 1.8rem;">{{ total_present }}</div>
+                        <small class="text-muted fw-semibold">Present</small>
+                    </div>
+                    <div class="border-start"></div>
+                    <div>
+                        <div class="kpi-value text-danger" style="font-size: 1.8rem;">{{ total_registered - total_present }}</div>
+                        <small class="text-muted fw-semibold">Remaining</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Scans Stream (Right) -->
+        <div class="col-lg-7">
+            <div class="table-container-modern h-100">
+                <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <i data-lucide="clock" class="text-primary fs-5"></i>
+                        <h5 class="fw-bold mb-0">Live Scanned Stream</h5>
+                    </div>
+                    <span class="badge bg-light text-muted border">Recent 10 Scans</span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table-modern">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Email</th>
+                                <th>Department</th>
+                                <th>Status</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-scans-tbody">
+                            {% if recent_scans %}
+                                {% for scan in recent_scans %}
+                                    <tr>
+                                        <td><strong>{{ scan.student_name }}</strong></td>
+                                        <td>{{ scan.email }}</td>
+                                        <td><span class="badge bg-light text-dark border">{{ scan.department or 'General' }}</span></td>
+                                        <td><span class="status-chip present"><i data-lucide="check" style="width: 12px; height: 12px;"></i>Present</span></td>
+                                        <td><small class="text-muted">{{ scan.marked_at }}</small></td>
+                                    </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr id="no-scans-placeholder">
+                                    <td colspan="5" class="text-center py-5 text-muted">
+                                        <div class="empty-state-icon mx-auto mb-2" style="width: 48px; height: 48px;">
+                                            <i data-lucide="qr-code"></i>
+                                        </div>
+                                        Scan a student pass or submit a token to start live attendance logging.
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

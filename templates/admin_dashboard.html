@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+
+{% block title %}Central Admin Console - Campus Event Management{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+    <!-- Breadcrumb & Top Bar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill">
+                    <i data-lucide="shield-check" class="lucide-sm me-1"></i>Central Admin Hub
+                </span>
+                <span class="text-muted small">•</span>
+                <span class="text-success small fw-medium d-inline-flex align-items-center">
+                    <span class="badge-status-dot bg-success me-1"></span>System Operational
+                </span>
+            </div>
+            <h2 class="fw-bold mb-1" style="color: var(--text-main);">Campus Governance & Analytics</h2>
+            <p class="text-muted small mb-0">System health, user role management, faculty organizer approvals, and event moderation</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('manage_users') }}" class="btn btn-outline-secondary d-inline-flex align-items-center">
+                <i data-lucide="users" class="lucide-sm me-2"></i>User Governance
+            </a>
+            <a href="{{ url_for('manage_events') }}" class="btn btn-outline-secondary d-inline-flex align-items-center">
+                <i data-lucide="calendar" class="lucide-sm me-2"></i>Global Events
+            </a>
+            <a href="{{ url_for('create_event') }}" class="btn btn-indigo d-inline-flex align-items-center shadow-sm">
+                <i data-lucide="plus-circle" class="lucide-sm me-2"></i>Publish Event
+            </a>
+        </div>
+    </div>
+
+    <!-- System KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card-modern h-100 p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="text-muted small fw-semibold text-uppercase tracking-wider">Total Campus Users</span>
+                    <div class="kpi-icon-bubble bg-indigo-subtle text-indigo">
+                        <i data-lucide="users" class="lucide-md"></i>
+                    </div>
+                </div>
+                <h2 class="fw-extrabold mb-1" style="color: var(--text-main);">{{ stats.total_users }}</h2>
+                <div class="small text-muted d-flex align-items-center gap-2">
+                    <span class="badge bg-primary-subtle text-primary rounded-pill">{{ stats.total_students }} Students</span>
+                    <span class="badge bg-teal-subtle text-teal rounded-pill">{{ stats.total_organizers }} Organizers</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card-modern h-100 p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="text-muted small fw-semibold text-uppercase tracking-wider">Active Campus Events</span>
+                    <div class="kpi-icon-bubble bg-teal-subtle text-teal">
+                        <i data-lucide="calendar-check" class="lucide-md"></i>
+                    </div>
+                </div>
+                <h2 class="fw-extrabold mb-1" style="color: var(--primary);">{{ stats.total_events }}</h2>
+                <div class="small text-muted">
+                    <span>Published across all departments</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card-modern h-100 p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="text-muted small fw-semibold text-uppercase tracking-wider">Confirmed Registrations</span>
+                    <div class="kpi-icon-bubble bg-success-subtle text-success">
+                        <i data-lucide="ticket" class="lucide-md"></i>
+                    </div>
+                </div>
+                <h2 class="fw-extrabold mb-1 text-success">{{ stats.total_registrations }}</h2>
+                <div class="small text-muted">
+                    <span class="fw-medium text-success">{{ stats.total_attendance }}</span> Verified Check-ins
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card-modern h-100 p-4 {% if stats.pending_organizers > 0 %}border-warning{% endif %}">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="text-muted small fw-semibold text-uppercase tracking-wider">Pending Approvals</span>
+                    <div class="kpi-icon-bubble {% if stats.pending_organizers > 0 %}bg-warning-subtle text-warning{% else %}bg-secondary-subtle text-muted{% endif %}">
+                        <i data-lucide="user-check" class="lucide-md"></i>
+                    </div>
+                </div>
+                <h2 class="fw-extrabold mb-1 {% if stats.pending_organizers > 0 %}text-warning{% else %}text-muted{% endif %}">
+                    {{ stats.pending_organizers }}
+                </h2>
+                <div class="small text-muted">
+                    {% if stats.pending_organizers > 0 %}
+                        <span class="text-warning fw-semibold">Action required:</span> Faculty approvals
+                    {% else %}
+                        <span>All organizer requests cleared</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Approvals Banner (if any) -->
+    {% if pending_approvals %}
+        <div class="card-modern p-4 mb-4 border border-warning" style="background: #fffbeb;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="kpi-icon-bubble bg-warning text-white" style="width: 36px; height: 36px;">
+                        <i data-lucide="alert-circle" class="lucide-sm"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0 text-dark">Faculty Organizer Accounts Awaiting Review</h5>
+                        <p class="small text-muted mb-0">These accounts require administrator clearance before they can publish campus events</p>
+                    </div>
+                </div>
+                <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-semibold">{{ pending_approvals|length }} Pending Request(s)</span>
+            </div>
+
+            <div class="table-responsive bg-white rounded-3 border">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="text-muted small">
+                            <th>Applicant</th>
+                            <th>Contact Email</th>
+                            <th>Department</th>
+                            <th>Requested On</th>
+                            <th class="text-end">Verification Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pending_approvals %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="avatar-circle-sm bg-indigo-subtle text-indigo fw-bold">
+                                            {{ p.name[:2]|upper }}
+                                        </div>
+                                        <div>
+                                            <span class="fw-semibold text-dark">{{ p.name }}</span>
+                                            <span class="badge bg-secondary-subtle text-muted ms-1">Faculty</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="text-muted">{{ p.email }}</span></td>
+                                <td><span class="badge bg-light text-dark border">{{ p.department }}</span></td>
+                                <td><small class="text-muted">{{ p.created_at }}</small></td>
+                                <td class="text-end">
+                                    <form method="POST" action="{{ url_for('approve_organizer', user_id=p.user_id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-success d-inline-flex align-items-center rounded-pill px-3 shadow-sm">
+                                            <i data-lucide="check" class="lucide-sm me-1"></i>Approve Organizer
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Charts & Metrics Overview -->
+    <div class="row g-4 mb-4">
+        <!-- Chart.js Graph Card -->
+        <div class="col-lg-8">
+            <div class="card-modern p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0" style="color: var(--text-main);">Campus Engagement Overview</h5>
+                        <p class="small text-muted mb-0">Aggregated participation, registration, and attendance throughput</p>
+                    </div>
+                    <div class="badge bg-indigo-subtle text-indigo rounded-pill px-3 py-1">Live Analytics</div>
+                </div>
+                <div style="height: 260px; position: relative;">
+                    <canvas id="adminMetricsChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- System Composition Card -->
+        <div class="col-lg-4">
+            <div class="card-modern p-4 h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <h5 class="fw-bold mb-1" style="color: var(--text-main);">User Demographics</h5>
+                    <p class="small text-muted mb-3">Platform role distribution across campus</p>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Students</span>
+                            <span class="fw-semibold text-dark">{{ stats.total_students }} ({{ ((stats.total_students / stats.total_users * 100)|round(1)) if stats.total_users > 0 else 0 }}%)</span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-primary" role="progressbar" style="width: {{ ((stats.total_students / stats.total_users * 100)|round(1)) if stats.total_users > 0 else 0 }}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Faculty Organizers</span>
+                            <span class="fw-semibold text-dark">{{ stats.total_organizers }} ({{ ((stats.total_organizers / stats.total_users * 100)|round(1)) if stats.total_users > 0 else 0 }}%)</span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-teal" role="progressbar" style="width: {{ ((stats.total_organizers / stats.total_users * 100)|round(1)) if stats.total_users > 0 else 0 }}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Event Turnout Rate</span>
+                            <span class="fw-semibold text-success">{{ ((stats.total_attendance / stats.total_registrations * 100)|round(1)) if stats.total_registrations > 0 else 0 }}%</span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: {{ ((stats.total_attendance / stats.total_registrations * 100)|round(1)) if stats.total_registrations > 0 else 0 }}%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-light rounded-3 border mt-3">
+                    <div class="d-flex align-items-center gap-2 small text-muted">
+                        <i data-lucide="database" class="lucide-sm text-indigo"></i>
+                        <span>Connected Database: <strong>Active Engine Online</strong></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Events & Registrations -->
+    <div class="row g-4">
+        <!-- Recent Events (Left) -->
+        <div class="col-lg-6">
+            <div class="card-modern h-100 overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+                    <div>
+                        <h5 class="fw-bold mb-0" style="color: var(--text-main);">Recent Campus Events</h5>
+                        <small class="text-muted">Latest additions to the event directory</small>
+                    </div>
+                    <a href="{{ url_for('manage_events') }}" class="btn btn-sm btn-outline-indigo rounded-pill px-3">View All</a>
+                </div>
+                <div class="p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="text-muted small">
+                                    <th>Event</th>
+                                    <th>Organizer</th>
+                                    <th>Date</th>
+                                    <th>Capacity</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for evt in recent_events %}
+                                    <tr>
+                                        <td>
+                                            <a href="{{ url_for('event_details', event_id=evt.event_id) }}" class="fw-semibold text-dark text-decoration-none">
+                                                {{ evt.title }}
+                                            </a>
+                                            <div class="small text-muted">{{ evt.category }}</div>
+                                        </td>
+                                        <td>
+                                            <div class="small fw-medium">{{ evt.organizer_name }}</div>
+                                        </td>
+                                        <td><small class="text-muted">{{ evt.date }}</small></td>
+                                        <td>
+                                            <span class="badge bg-indigo-subtle text-indigo rounded-pill">
+                                                {{ evt.reg_count }} / {{ evt.capacity }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                {% else %}
+                                    <tr>
+                                        <td colspan="4" class="text-center py-4 text-muted">No campus events published yet.</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Activity: Registrations (Right) -->
+        <div class="col-lg-6">
+            <div class="card-modern h-100 overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+                    <div>
+                        <h5 class="fw-bold mb-0" style="color: var(--text-main);">Live Activity: Registrations</h5>
+                        <small class="text-muted">Real-time student ticket reservations</small>
+                    </div>
+                    <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1">
+                        <span class="badge-status-dot bg-success me-1"></span>Live Feed
+                    </span>
+                </div>
+                <div class="p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="text-muted small">
+                                    <th>Student</th>
+                                    <th>Event</th>
+                                    <th>Timestamp</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in recent_registrations %}
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="avatar-circle-sm bg-indigo-subtle text-indigo fw-bold">
+                                                    {{ r.student_name[:2]|upper }}
+                                                </div>
+                                                <div>
+                                                    <div class="fw-semibold text-dark">{{ r.student_name }}</div>
+                                                    <small class="text-muted">{{ r.email }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="small fw-medium text-truncate d-inline-block" style="max-width: 180px;">
+                                                {{ r.event_title }}
+                                            </span>
+                                        </td>
+                                        <td><small class="text-muted">{{ r.registered_at }}</small></td>
+                                    </tr>
+                                {% else %}
+                                    <tr>
+                                        <td colspan="3" class="text-center py-4 text-muted">No student registrations recorded yet.</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js Integration for Admin Dashboard -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('adminMetricsChart');
+    if (ctx) {
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Students', 'Organizers', 'Events', 'Registrations', 'Attendance Checked'],
+                datasets: [{
+                    label: 'System Count',
+                    data: [
+                        {{ stats.total_students }},
+                        {{ stats.total_organizers }},
+                        {{ stats.total_events }},
+                        {{ stats.total_registrations }},
+                        {{ stats.total_attendance }}
+                    ],
+                    backgroundColor: [
+                        'rgba(79, 70, 229, 0.85)',
+                        'rgba(20, 184, 166, 0.85)',
+                        'rgba(99, 102, 241, 0.85)',
+                        'rgba(16, 185, 129, 0.85)',
+                        'rgba(245, 158, 11, 0.85)'
+                    ],
+                    borderRadius: 8,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#1E293B',
+                        titleFont: { size: 13, family: 'Inter, sans-serif' },
+                        bodyFont: { size: 12, family: 'Inter, sans-serif' },
+                        padding: 10,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { family: 'Inter, sans-serif', size: 12 } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, font: { family: 'Inter, sans-serif', size: 12 } },
+                        grid: { color: 'rgba(226, 232, 240, 0.6)' }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

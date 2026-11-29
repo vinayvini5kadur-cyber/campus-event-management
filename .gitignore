@@ -1,0 +1,58 @@
+# ====================================================================
+# Git Ignore Configuration - Campus Event Management System
+# ====================================================================
+
+# 1. Environment & Sensitive Credentials
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# 2. SQLite & Local Database Files (Contains personal emails, hashes, student records)
+*.db
+*.sqlite
+*.sqlite3
+campus_events.db
+
+# 3. Generated Local Migration Dumps with Personal Records
+postgres_seed_data.sql
+
+# 4. Generated QR Code Images (Keep folder via .gitkeep, ignore images)
+static/qr_codes/*.png
+!static/qr_codes/.gitkeep
+
+# 5. Python Bytecode, Cache & Compiled Files
+__pycache__/
+*/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# 6. Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+env.bak/
+venv.bak/
+
+# 7. Logs & Temporary Runtime Files
+*.log
+instance/
+.webassets-cache
+
+# 8. IDE & Code Editor Folders
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+
+# 9. Operating System Artifacts
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini

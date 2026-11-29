@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}User Directory & Governance - Admin Console{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a href="{{ url_for('admin_dashboard') }}" class="text-decoration-none text-muted small d-inline-flex align-items-center">
+                    <i data-lucide="arrow-left" class="lucide-xs me-1"></i> Dashboard
+                </a>
+                <span class="text-muted small">•</span>
+                <span class="badge bg-danger-subtle text-danger rounded-pill">Campus User Governance</span>
+            </div>
+            <h2 class="fw-bold mb-1" style="color: var(--text-main);">Campus User Directory</h2>
+            <p class="text-muted small mb-0">Manage student accounts, verify faculty organizers, and configure administrator privileges</p>
+        </div>
+        <button class="btn btn-indigo d-inline-flex align-items-center shadow-sm" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i data-lucide="user-plus" class="lucide-sm me-2"></i>Create Authorized Account
+        </button>
+    </div>
+
+    <!-- Filters & Search Toolbar -->
+    <div class="card-modern p-3 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <!-- Filter Pills -->
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('manage_users', role='All') }}" 
+                   class="btn btn-sm rounded-pill px-3 {% if filter_role == 'All' %}btn-indigo{% else %}btn-outline-secondary{% endif %}">
+                    All Users
+                </a>
+                <a href="{{ url_for('manage_users', role='Student') }}" 
+                   class="btn btn-sm rounded-pill px-3 {% if filter_role == 'Student' %}btn-indigo{% else %}btn-outline-secondary{% endif %}">
+                    Students
+                </a>
+                <a href="{{ url_for('manage_users', role='Organizer') }}" 
+                   class="btn btn-sm rounded-pill px-3 {% if filter_role == 'Organizer' %}btn-indigo{% else %}btn-outline-secondary{% endif %}">
+                    Organizers
+                </a>
+                <a href="{{ url_for('manage_users', role='Admin') }}" 
+                   class="btn btn-sm rounded-pill px-3 {% if filter_role == 'Admin' %}btn-indigo{% else %}btn-outline-secondary{% endif %}">
+                    Administrators
+                </a>
+            </div>
+
+            <!-- Client-side quick filter input -->
+            <div class="input-group" style="max-width: 280px;">
+                <span class="input-group-text bg-white border-end-0">
+                    <i data-lucide="search" class="lucide-xs text-muted"></i>
+                </span>
+                <input type="text" id="userFilterInput" class="form-control border-start-0 ps-0" placeholder="Filter by name or email...">
+            </div>
+        </div>
+    </div>
+
+    <!-- Users Table Card -->
+    <div class="card-modern overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="usersTable">
+                <thead class="table-light">
+                    <tr class="text-muted small">
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Department</th>
+                        <th>Approval Status</th>
+                        <th>Registration Date</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                        <tr class="user-row">
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="avatar-circle-sm bg-indigo-subtle text-indigo fw-bold">
+                                        {{ u.name[:2]|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-semibold text-dark user-name">{{ u.name }}</div>
+                                        <div class="small text-muted user-email">{{ u.email }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                {% if u.role == 'Admin' %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1">
+                                        <i data-lucide="shield" class="lucide-xs me-1"></i>Administrator
+                                    </span>
+                                {% elif u.role == 'Organizer' %}
+                                    <span class="badge bg-teal-subtle text-teal border border-teal-subtle rounded-pill px-2 py-1">
+                                        <i data-lucide="award" class="lucide-xs me-1"></i>Organizer
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-indigo-subtle text-indigo border border-indigo-subtle rounded-pill px-2 py-1">
+                                        <i data-lucide="graduation-cap" class="lucide-xs me-1"></i>Student
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ u.department or 'General' }}</span>
+                            </td>
+                            <td>
+                                {% if u.is_approved %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 d-inline-flex align-items-center">
+                                        <span class="badge-status-dot bg-success me-1"></span>Approved
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2 py-1 d-inline-flex align-items-center">
+                                        <span class="badge-status-dot bg-warning me-1"></span>Pending Verification
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <small class="text-muted">{{ u.created_at }}</small>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-flex justify-content-end gap-1">
+                                    {% if u.role == 'Organizer' and not u.is_approved %}
+                                        <form method="POST" action="{{ url_for('approve_organizer', user_id=u.user_id) }}">
+                                            <button type="submit" class="btn btn-sm btn-success rounded-pill px-2 py-1 d-inline-flex align-items-center" title="Approve Organizer">
+                                                <i data-lucide="check" class="lucide-xs me-1"></i>Approve
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                    {% if u.user_id != current_user.id %}
+                                        <form method="POST" action="{{ url_for('delete_user', user_id=u.user_id) }}" onsubmit="return confirm('Delete user account for {{ u.name }}? This action is permanent.');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle p-1" title="Delete User">
+                                                <i data-lucide="trash-2" class="lucide-xs"></i>
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <span class="badge bg-light text-muted border px-2 py-1">Current User</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i data-lucide="users" class="lucide-lg mb-2 opacity-50"></i>
+                                <div>No users found matching current filter criteria.</div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom p-4">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="kpi-icon-bubble bg-indigo-subtle text-indigo" style="width: 36px; height: 36px;">
+                        <i data-lucide="user-plus" class="lucide-sm"></i>
+                    </div>
+                    <h5 class="modal-title fw-bold" id="addUserModalLabel">Create Authorized Campus Account</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('manage_users') }}">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-muted">Full Name</label>
+                        <input type="text" class="form-control" name="name" required placeholder="e.g. Prof. Priya Nair">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-muted">Campus Email Address</label>
+                        <input type="email" class="form-control" name="email" required placeholder="faculty@campus.edu">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-muted">Initial Password</label>
+                        <input type="password" class="form-control" name="password" required minlength="6" placeholder="Minimum 6 characters">
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted">Designated Role</label>
+                            <select class="form-select" name="role" required>
+                                <option value="Organizer" selected>Event Organizer</option>
+                                <option value="Admin">Administrator</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted">Department</label>
+                            <input type="text" class="form-control" name="department" value="Computer Science">
+                        </div>
+                    </div>
+                    <div class="alert alert-secondary small py-2 mb-0">
+                        <i data-lucide="info" class="lucide-xs me-1"></i>
+                        Staff and administrator accounts created here are automatically pre-approved.
+                    </div>
+                </div>
+                <div class="modal-footer border-top p-3 bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-indigo rounded-pill px-4 shadow-sm">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const filterInput = document.getElementById('userFilterInput');
+    if (filterInput) {
+        filterInput.addEventListener('keyup', function() {
+            const query = this.value.toLowerCase();
+            const rows = document.querySelectorAll('.user-row');
+            rows.forEach(row => {
+                const name = row.querySelector('.user-name')?.innerText.toLowerCase() || '';
+                const email = row.querySelector('.user-email')?.innerText.toLowerCase() || '';
+                if (name.includes(query) || email.includes(query)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
