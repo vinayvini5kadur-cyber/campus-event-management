@@ -179,7 +179,8 @@ def execute_db(query, args=(), commit=True):
                         'USERS': 'user_id',
                         'EVENTS': 'event_id',
                         'REGISTRATIONS': 'registration_id',
-                        'ATTENDANCE': 'attendance_id'
+                        'ATTENDANCE': 'attendance_id',
+                        'ORGANIZER_REQUESTS': 'request_id'
                     }
                     pk = pk_map.get(tbl)
                     if pk:
@@ -387,6 +388,19 @@ def init_db():
                 marked_by INTEGER NULL,
                 FOREIGN KEY (registration_id) REFERENCES REGISTRATIONS (registration_id) ON DELETE CASCADE,
                 FOREIGN KEY (marked_by) REFERENCES USERS (user_id) ON DELETE SET NULL
+            );
+            ''')
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS ORGANIZER_REQUESTS (
+                request_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                department TEXT DEFAULT 'Computer Science',
+                status TEXT CHECK(status IN ('Pending', 'Approved', 'Rejected')) NOT NULL DEFAULT 'Pending',
+                reviewed_by INTEGER NULL,
+                reviewed_at TIMESTAMP DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (reviewed_by) REFERENCES USERS (user_id) ON DELETE SET NULL
             );
             ''')
 
