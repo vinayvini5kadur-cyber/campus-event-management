@@ -149,12 +149,12 @@ class CampusEventSystemTests(unittest.TestCase):
         # Public browse
         res = self.client.get('/events')
         self.assertEqual(res.status_code, 200)
-        self.assertIn(b'HackNova', res.data)
+        self.assertIn(b'Workshop on AI', res.data)
 
         # Search filter
-        search_res = self.client.get('/events?search=HackNova')
+        search_res = self.client.get('/events?search=Workshop')
         self.assertEqual(search_res.status_code, 200)
-        self.assertIn(b'HackNova', search_res.data)
+        self.assertIn(b'Workshop on AI', search_res.data)
 
     def test_05_qr_code_generation(self):
         """Test QR token creation and image file generation."""
@@ -246,8 +246,9 @@ class CampusEventSystemTests(unittest.TestCase):
             self.client.post('/login', data={'email': 'organizer@campus.edu', 'password': 'password123'})
 
             # Create event
+            test_title = 'Test Robotics Drone Challenge 2026'
             create_res = self.client.post('/organizer/create-event', data={
-                'title': 'Robotics Drone Challenge 2026',
+                'title': test_title,
                 'description': 'Autonomous drone obstacle racing championship for engineering students.',
                 'category': 'Technical',
                 'date': '2026-12-15',
@@ -255,11 +256,12 @@ class CampusEventSystemTests(unittest.TestCase):
                 'venue': 'Indoor Sports Complex',
                 'capacity': '50'
             }, follow_redirects=True)
-            self.assertIn(b'Robotics Drone Challenge', create_res.data)
+            self.assertIn(b'Test Robotics Drone Challenge 2026', create_res.data)
 
-            # Verify in DB
-            new_evt = query_db("SELECT * FROM EVENTS WHERE title LIKE '%Robotics Drone%'", one=True)
+            # Verify in DB and clean up test event
+            new_evt = query_db("SELECT * FROM EVENTS WHERE title = %s ORDER BY event_id DESC LIMIT 1", (test_title,), one=True)
             self.assertIsNotNone(new_evt)
+            execute_db("DELETE FROM EVENTS WHERE event_id = %s", (new_evt['event_id'],))
 
     def test_09_admin_dashboard_and_governance(self):
         """Test admin dashboard, user management, and organizer creation."""
@@ -287,6 +289,199 @@ class CampusEventSystemTests(unittest.TestCase):
             user = query_db("SELECT * FROM USERS WHERE email = %s", (test_org_email,), one=True)
             self.assertIsNotNone(user)
             self.assertEqual(user['role'], 'Organizer')
+
+    def test_10_organizer_request_approval_and_security_flow(self):
+        """Test end-to-end organizer access request, admin approve/reject, locked email signup, and RBAC blocking."""
+        approved_gmail = 'approved.organizer.flow@gmail.com'
+        rejected_gmail = 'rejected.organizer.flow@gmail.com'
+        other_gmail = 'tampered.other@gmail.com'
+
+        # Clean test records only
+        for em in (approved_gmail, rejected_gmail, other_gmail):
+            execute_db("DELETE FROM USERS WHERE email = %s", (em,))
+            execute_db("DELETE FROM ORGANIZER_REQUESTS WHERE email = %s", (em,))
+
+        # 1. Submit organizer access request -> saved as Pending
+        req_res = self.client.post('/organizer/request', data={
+            'name': 'Ananya Rao',
+            'email': approved_gmail,
+            'department': 'Computer Science'
+        }, follow_redirects=True)
+        self.assertEqual(req_res.status_code, 200)
+        self.assertIn(b'Pending', req_res.data)
+
+        pending_row = query_db("SELECT * FROM ORGANIZER_REQUESTS WHERE email = %s", (approved_gmail,), one=True)
+        self.assertIsNotNone(pending_row)
+        self.assertEqual(pending_row['status'], 'Pending')
+
+        # 2. Prevent duplicate pending request for same email
+        dup_req_res = self.client.post('/organizer/request', data={
+            'name': 'Ananya Rao',
+            'email': approved_gmail,
+            'department': 'Computer Science'
+        }, follow_redirects=True)
+        self.assertIn(b'already exists', dup_req_res.data)
+        all_rows = query_db("SELECT * FROM ORGANIZER_REQUESTS WHERE email = %s", (approved_gmail,))
+        self.assertEqual(len(all_rows), 1)
+
+        # 3. Pending user MUST be blocked from organizer registration
+        blocked_pending_get = self.client.get(f'/organizer/register?email={approved_gmail}')
+        self.assertEqual(blocked_pending_get.status_code, 403)
+        blocked_pending_post = self.client.post('/organizer/register', data={
+            'email': approved_gmail,
+            'name': 'Ananya Rao',
+            'password': 'OrgPassword123',
+            'confirm_password': 'OrgPassword123'
+        })
+        self.assertEqual(blocked_pending_post.status_code, 403)
+        self.assertIsNone(query_db("SELECT * FROM USERS WHERE email = %s", (approved_gmail,), one=True))
+
+        # Also submit a second request that admin will reject
+        self.client.post('/organizer/request', data={
+            'name': 'Rejected Applicant',
+            'email': rejected_gmail,
+            'department': 'Mechanical Engineering'
+        })
+        rejected_row = query_db("SELECT * FROM ORGANIZER_REQUESTS WHERE email = %s", (rejected_gmail,), one=True)
+        self.assertIsNotNone(rejected_row)
+
+        # 4. Admin views pending requests on dashboard, approves one and rejects the other
+        with self.client:
+            self.client.post('/login', data={'email': 'admin@campus.edu', 'password': 'admin123'})
+            dash_res = self.client.get('/admin/dashboard')
+            self.assertEqual(dash_res.status_code, 200)
+            self.assertIn(approved_gmail.encode(), dash_res.data)
+            self.assertIn(rejected_gmail.encode(), dash_res.data)
+
+            approve_res = self.client.post(f"/admin/organizer-requests/{pending_row['request_id']}/approve", follow_redirects=True)
+            self.assertEqual(approve_res.status_code, 200)
+            self.assertIn(b'Approved organizer request', approve_res.data)
+
+            reject_res = self.client.post(f"/admin/organizer-requests/{rejected_row['request_id']}/reject", follow_redirects=True)
+            self.assertEqual(reject_res.status_code, 200)
+            self.assertIn(b'Rejected organizer request', reject_res.data)
+
+        self.client.get('/logout')
+
+        # 5. Rejected user is blocked from organizer registration
+        blocked_rej_get = self.client.get(f'/organizer/register?email={rejected_gmail}')
+        self.assertEqual(blocked_rej_get.status_code, 403)
+        blocked_rej_post = self.client.post('/organizer/register', data={
+            'email': rejected_gmail,
+            'name': 'Rejected Applicant',
+            'password': 'OrgPassword123',
+            'confirm_password': 'OrgPassword123'
+        })
+        self.assertEqual(blocked_rej_post.status_code, 403)
+        self.assertIsNone(query_db("SELECT * FROM USERS WHERE email = %s", (rejected_gmail,), one=True))
+
+        # 6. Approved user cannot tamper/choose another email during registration
+        with self.client:
+            setup_get = self.client.get(f'/organizer/register?email={approved_gmail}')
+            self.assertEqual(setup_get.status_code, 200)
+            self.assertIn(approved_gmail.encode(), setup_get.data)
+            self.assertIn(b'readonly', setup_get.data)
+
+            tamper_post = self.client.post('/organizer/register', data={
+                'email': other_gmail,
+                'name': 'Ananya Rao',
+                'password': 'OrgPassword123',
+                'confirm_password': 'OrgPassword123'
+            })
+            self.assertEqual(tamper_post.status_code, 403)
+            self.assertIsNone(query_db("SELECT * FROM USERS WHERE email = %s", (other_gmail,), one=True))
+
+            # Complete registration using the approved Gmail address
+            create_org_res = self.client.post('/organizer/register', data={
+                'email': approved_gmail,
+                'name': 'Ananya Rao',
+                'department': 'Computer Science',
+                'password': 'OrgPassword123',
+                'confirm_password': 'OrgPassword123'
+            }, follow_redirects=True)
+            self.assertEqual(create_org_res.status_code, 200)
+            self.assertIn(b'Organizer account created successfully', create_org_res.data)
+
+        # Verify password is stored hashed (not plaintext)
+        created_org = query_db("SELECT * FROM USERS WHERE email = %s", (approved_gmail,), one=True)
+        self.assertIsNotNone(created_org)
+        self.assertEqual(created_org['role'], 'Organizer')
+        self.assertNotEqual(created_org['password_hash'], 'OrgPassword123')
+        self.assertTrue(len(created_org['password_hash']) > 20)
+
+        # 7. Approved newly registered organizer can log in and access organizer dashboard
+        with self.client:
+            org_login = self.client.post('/login', data={
+                'email': approved_gmail,
+                'password': 'OrgPassword123'
+            }, follow_redirects=True)
+            self.assertEqual(org_login.status_code, 200)
+            self.assertIn(b'Organizer Portal', org_login.data)
+
+            org_dash = self.client.get('/organizer/dashboard')
+            self.assertEqual(org_dash.status_code, 200)
+
+            org_create = self.client.get('/organizer/create-event')
+            self.assertEqual(org_create.status_code, 200)
+
+            # 8. If an admin later revokes/rejects them, they are immediately blocked from organizer-only pages
+            execute_db("UPDATE USERS SET is_approved = 0 WHERE email = %s", (approved_gmail,))
+            revoked_dash = self.client.get('/organizer/dashboard', follow_redirects=True)
+            self.assertIn(b'Access blocked', revoked_dash.data)
+            revoked_create = self.client.get('/organizer/create-event', follow_redirects=True)
+            self.assertIn(b'Please log in', revoked_create.data)
+
+        # Cleanup test-specific records
+        for em in (approved_gmail, rejected_gmail, other_gmail):
+            execute_db("DELETE FROM USERS WHERE email = %s", (em,))
+            execute_db("DELETE FROM ORGANIZER_REQUESTS WHERE email = %s", (em,))
+
+    def test_11_postgres_schema_initialization_and_idempotency(self):
+        """Verify schema_postgres.sql statements parse cleanly and PostgreSQL init_db is idempotent."""
+        import database
+        from unittest.mock import MagicMock, patch
+
+        schema_path = os.path.join(os.path.dirname(__file__), 'schema_postgres.sql')
+        with open(schema_path, 'r', encoding='utf-8') as f:
+            stmts = database._parse_sql_statements(f.read())
+
+        # Must extract all 5 tables and 6 indexes without skipping due to leading comments
+        self.assertEqual(len(stmts), 11)
+        joined = '\n'.join(stmts)
+        for tbl in ('USERS', 'EVENTS', 'REGISTRATIONS', 'ATTENDANCE', 'ORGANIZER_REQUESTS'):
+            self.assertIn(f'CREATE TABLE IF NOT EXISTS {tbl}', joined)
+
+        # Ensure no destructive DDL statements exist
+        self.assertNotIn('DROP TABLE', joined.upper())
+        self.assertNotIn('TRUNCATE', joined.upper())
+
+        # Simulate PostgreSQL init_db when USERS already has existing rows (must not overwrite/re-seed)
+        mock_cursor = MagicMock()
+        mock_cursor.fetchone.return_value = (5,)  # 5 existing users
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value = mock_cursor
+
+        with patch.object(database.Config, 'DATABASE_URL', 'postgresql://user:pass@localhost:5432/db'):
+            with patch.object(database, 'get_postgres_connection', return_value=mock_conn):
+                database._DB_INITIALIZED = False
+                ok = database.ensure_db_initialized()
+                self.assertTrue(ok)
+                self.assertTrue(database._DB_INITIALIZED)
+
+                executed_sql = [call.args[0] for call in mock_cursor.execute.call_args_list]
+                self.assertTrue(any('CREATE TABLE IF NOT EXISTS USERS' in s for s in executed_sql))
+                self.assertTrue(any('CREATE TABLE IF NOT EXISTS EVENTS' in s for s in executed_sql))
+                self.assertTrue(any('CREATE TABLE IF NOT EXISTS ORGANIZER_REQUESTS' in s for s in executed_sql))
+                # Since user_count == 5, no seed INSERTs should run
+                self.assertFalse(any(s.strip().upper().startswith('INSERT INTO') for s in executed_sql))
+
+        # Restore SQLite state for any subsequent local calls
+        database.Config.DATABASE_URL = ''
+        database._CHECKED = False
+        database._AVAILABLE_ENGINE = None
+        database.DB_ENGINE = 'sqlite'
+        database._DB_INITIALIZED = False
+        database.ensure_db_initialized()
 
 if __name__ == '__main__':
     unittest.main()

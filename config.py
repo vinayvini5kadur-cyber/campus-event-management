@@ -13,8 +13,8 @@ class Config:
     PORT = int(os.getenv('PORT', 5000))
     
     # Primary Production Database: PostgreSQL (Render, Neon, Supabase, etc.)
-    DATABASE_URL = os.getenv('DATABASE_URL')
-    if DATABASE_URL and DATABASE_URL.startswith('postgres://'):
+    DATABASE_URL = (os.getenv('DATABASE_URL') or '').strip()
+    if DATABASE_URL.startswith('postgres://'):
         # Fix Render legacy postgres:// prefix for SQLAlchemy / psycopg2
         DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
 

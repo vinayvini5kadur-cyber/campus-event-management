@@ -16,12 +16,24 @@ from config import Config
 DB_ENGINE = "sqlite"
 _CHECKED = False
 _AVAILABLE_ENGINE = None
+_DB_INITIALIZED = False
+
+def _parse_sql_statements(sql_text):
+    """Strip line comments (`-- ...`) and split an SQL script into executable statements."""
+    cleaned_lines = []
+    for line in sql_text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith('--'):
+            continue
+        cleaned_lines.append(line)
+    cleaned_sql = '\n'.join(cleaned_lines)
+    return [stmt.strip() for stmt in cleaned_sql.split(';') if stmt.strip()]
 
 def get_postgres_connection():
     """Establish and return a connection to PostgreSQL server."""
     import psycopg2
     import psycopg2.extras
-    return psycopg2.connect(Config.DATABASE_URL, connect_timeout=5)
+    return psycopg2.connect(Config.DATABASE_URL, connect_timeout=10)
 
 def get_mysql_connection():
     """Establish and return a connection to MySQL server."""
@@ -47,25 +59,22 @@ def get_db():
     """
     Returns an active database connection.
     Priority order:
-    1. PostgreSQL (if DATABASE_URL is set)
+    1. PostgreSQL (strictly used whenever DATABASE_URL is configured)
     2. MySQL (if DB_HOST is reachable)
-    3. SQLite (fallback file-based database)
-    Caches connection availability to avoid network timeouts on subsequent requests.
+    3. SQLite (fallback file-based database for local development)
+    Caches local MySQL/SQLite availability to avoid network timeouts on subsequent requests.
     """
     global DB_ENGINE, _CHECKED, _AVAILABLE_ENGINE
 
+    # When DATABASE_URL is set (e.g. Render production), always connect to PostgreSQL
+    if Config.DATABASE_URL:
+        DB_ENGINE = "postgresql"
+        _AVAILABLE_ENGINE = "postgresql"
+        _CHECKED = True
+        return get_postgres_connection()
+
     if not _CHECKED:
         _CHECKED = True
-
-        # 1. Attempt PostgreSQL if DATABASE_URL is configured
-        if Config.DATABASE_URL:
-            try:
-                conn = get_postgres_connection()
-                _AVAILABLE_ENGINE = "postgresql"
-                DB_ENGINE = "postgresql"
-                return conn
-            except Exception as e:
-                print(f"[!] PostgreSQL connection failed: {e}")
 
         # 2. Attempt MySQL if configured
         try:
@@ -84,18 +93,7 @@ def get_db():
         else:
             raise ConnectionError("No supported database server could be reached.")
 
-    # Return connection for the detected available engine
-    if _AVAILABLE_ENGINE == "postgresql":
-        try:
-            DB_ENGINE = "postgresql"
-            return get_postgres_connection()
-        except Exception as e:
-            if Config.USE_SQLITE_FALLBACK:
-                DB_ENGINE = "sqlite"
-                return get_sqlite_connection()
-            raise e
-
-    elif _AVAILABLE_ENGINE == "mysql":
+    if _AVAILABLE_ENGINE == "mysql":
         try:
             DB_ENGINE = "mysql"
             return get_mysql_connection()
@@ -110,9 +108,12 @@ def get_db():
         return get_sqlite_connection()
 
 def adapt_query(query):
-    """Adapts query parameter placeholders (%s to ?) when running SQLite fallback."""
+    """Adapts query syntax across SQLite, MySQL, and PostgreSQL."""
     if DB_ENGINE == "sqlite":
         return query.replace('%s', '?')
+    if DB_ENGINE == "postgresql":
+        # Make LIKE case-insensitive on PostgreSQL just like MySQL/SQLite
+        return re.sub(r'\bLIKE\b', 'ILIKE', query)
     return query
 
 def query_db(query, args=(), one=False):
@@ -230,35 +231,46 @@ def execute_db(query, args=(), commit=True):
             pass
         raise e
 
+def ensure_db_initialized():
+    """
+    Safely ensures database schema is initialized before handling requests.
+    Returns True if initialized (fast O(1) after first success), False otherwise.
+    """
+    global _DB_INITIALIZED
+    if _DB_INITIALIZED:
+        return True
+    return init_db()
+
 def init_db():
     """
-    Initializes the database schema and seeds initial accounts/events.
-    Can be run from CLI or automatically on startup.
+    Initializes the database schema and seeds initial accounts/events safely (idempotent).
+    Never drops, truncates, or overwrites existing tables or records.
+    Can be run from CLI, on startup, or before handling requests.
     """
-    global DB_ENGINE
+    global DB_ENGINE, _DB_INITIALIZED
     conn = get_db()
     base_dir = os.path.dirname(os.path.abspath(__file__))
 
     print(f"[*] Initializing Campus Event Management Database using engine: {DB_ENGINE.upper()}...")
 
     if DB_ENGINE == "postgresql":
+        cursor = conn.cursor()
+        lock_acquired = False
         try:
+            # Advisory lock prevents race conditions when multiple Gunicorn workers boot together
+            cursor.execute("SELECT pg_advisory_lock(748291);")
+            lock_acquired = True
+
             schema_path = os.path.join(base_dir, 'schema_postgres.sql')
-            cursor = conn.cursor()
             with open(schema_path, 'r', encoding='utf-8') as f:
                 schema_sql = f.read()
 
-            for statement in schema_sql.split(';'):
-                stmt = statement.strip()
-                if stmt and not stmt.startswith('--'):
-                    try:
-                        cursor.execute(stmt)
-                    except Exception as err:
-                        if 'already exists' not in str(err).lower():
-                            print(f"[!] PostgreSQL statement warning: {err}")
+            statements = _parse_sql_statements(schema_sql)
+            for stmt in statements:
+                cursor.execute(stmt)
             conn.commit()
 
-            # Seed demo users if table is empty
+            # Seed default demo accounts only if USERS table is completely empty
             cursor.execute("SELECT COUNT(*) FROM USERS;")
             user_count = cursor.fetchone()[0]
             if user_count == 0:
@@ -267,46 +279,76 @@ def init_db():
                 admin_hash = generate_password_hash('admin123')
 
                 cursor.execute(
-                    "INSERT INTO USERS (name, email, password_hash, role, department, is_approved) VALUES (%s, %s, %s, %s, %s, %s)",
+                    """INSERT INTO USERS (name, email, password_hash, role, department, is_approved)
+                       VALUES (%s, %s, %s, %s, %s, %s)
+                       ON CONFLICT (email) DO NOTHING""",
                     ('System Administrator', 'admin@campus.edu', admin_hash, 'Admin', 'Administration', True)
                 )
                 cursor.execute(
-                    "INSERT INTO USERS (name, email, password_hash, role, department, is_approved) VALUES (%s, %s, %s, %s, %s, %s)",
+                    """INSERT INTO USERS (name, email, password_hash, role, department, is_approved)
+                       VALUES (%s, %s, %s, %s, %s, %s)
+                       ON CONFLICT (email) DO NOTHING""",
                     ('Dr. Ramesh Sharma', 'organizer@campus.edu', default_hash, 'Organizer', 'Computer Science', True)
                 )
                 cursor.execute(
-                    "INSERT INTO USERS (name, email, password_hash, role, department, is_approved) VALUES (%s, %s, %s, %s, %s, %s)",
+                    """INSERT INTO USERS (name, email, password_hash, role, department, is_approved)
+                       VALUES (%s, %s, %s, %s, %s, %s)
+                       ON CONFLICT (email) DO NOTHING""",
                     ('Aarav Patel', 'student@campus.edu', default_hash, 'Student', 'Computer Science', True)
                 )
 
-                cursor.execute(
-                    """INSERT INTO EVENTS (created_by, title, description, category, date, time, venue, capacity, status)
-                       VALUES (2, 'HackNova: 24-Hour National Hackathon', 
-                               'Join the most awaited annual hackathon of the CSE department! Build innovative software and hardware prototypes with mentorship from top industry experts.', 
-                               'Technical', CURRENT_DATE + INTERVAL '7 days', '09:00:00', 'APJ Abdul Kalam Auditorium', 120, 'Open')"""
-                )
-                cursor.execute(
-                    """INSERT INTO EVENTS (created_by, title, description, category, date, time, venue, capacity, status)
-                       VALUES (2, 'Workshop on AI & Generative Models', 
-                               'A comprehensive hands-on workshop covering Large Language Models, PyTorch basics, and building practical GenAI applications for engineering projects.', 
-                               'Workshop', CURRENT_DATE + INTERVAL '12 days', '14:00:00', 'Lab 3, CSE Block', 60, 'Open')"""
-                )
-                cursor.execute(
-                    """INSERT INTO EVENTS (created_by, title, description, category, date, time, venue, capacity, status)
-                       VALUES (2, 'TechnoFest 2026: Annual Tech Symposium', 
-                               'Showcase your technical paper presentations, coding sprints, robotics arena, and gaming tournaments. Cash prizes worth Rs. 50,000 to be won!', 
-                               'Cultural & Tech', CURRENT_DATE + INTERVAL '20 days', '10:00:00', 'Main Campus Ground', 300, 'Open')"""
-                )
+                # Seed sample events only if EVENTS table is also empty
+                cursor.execute("SELECT COUNT(*) FROM EVENTS;")
+                event_count = cursor.fetchone()[0]
+                if event_count == 0:
+                    cursor.execute("SELECT user_id FROM USERS WHERE email = %s", ('organizer@campus.edu',))
+                    org_row = cursor.fetchone()
+                    if org_row:
+                        organizer_id = org_row[0]
+                        cursor.execute(
+                            """INSERT INTO EVENTS (created_by, title, description, category, date, time, venue, capacity, status)
+                               VALUES (%s, 'HackNova: 24-Hour National Hackathon',
+                                       'Join the most awaited annual hackathon of the CSE department! Build innovative software and hardware prototypes with mentorship from top industry experts.',
+                                       'Technical', CURRENT_DATE + INTERVAL '7 days', '09:00:00', 'APJ Abdul Kalam Auditorium', 120, 'Open')""",
+                            (organizer_id,)
+                        )
+                        cursor.execute(
+                            """INSERT INTO EVENTS (created_by, title, description, category, date, time, venue, capacity, status)
+                               VALUES (%s, 'Workshop on AI & Generative Models',
+                                       'A comprehensive hands-on workshop covering Large Language Models, PyTorch basics, and building practical GenAI applications for engineering projects.',
+                                       'Workshop', CURRENT_DATE + INTERVAL '12 days', '14:00:00', 'Lab 3, CSE Block', 60, 'Open')""",
+                            (organizer_id,)
+                        )
+                        cursor.execute(
+                            """INSERT INTO EVENTS (created_by, title, description, category, date, time, venue, capacity, status)
+                               VALUES (%s, 'TechnoFest 2026: Annual Tech Symposium',
+                                       'Showcase your technical paper presentations, coding sprints, robotics arena, and gaming tournaments. Cash prizes worth Rs. 50,000 to be won!',
+                                       'Cultural & Tech', CURRENT_DATE + INTERVAL '20 days', '10:00:00', 'Main Campus Ground', 300, 'Open')""",
+                            (organizer_id,)
+                        )
                 conn.commit()
 
-            cursor.close()
-            conn.close()
+            _DB_INITIALIZED = True
             print("[+] PostgreSQL schema initialized successfully.")
             return True
         except Exception as e:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
             print(f"[-] PostgreSQL initialization error: {e}")
-            conn.close()
             return False
+        finally:
+            if lock_acquired:
+                try:
+                    cursor.execute("SELECT pg_advisory_unlock(748291);")
+                except Exception:
+                    pass
+            try:
+                cursor.close()
+                conn.close()
+            except Exception:
+                pass
 
     elif DB_ENGINE == "mysql":
         try:
@@ -315,17 +357,16 @@ def init_db():
             with open(schema_path, 'r', encoding='utf-8') as f:
                 schema_sql = f.read()
 
-            for statement in schema_sql.split(';'):
-                stmt = statement.strip()
-                if stmt and not stmt.startswith('--'):
-                    try:
-                        cursor.execute(stmt)
-                    except Exception as err:
-                        if 'Duplicate entry' not in str(err):
-                            pass
+            for stmt in _parse_sql_statements(schema_sql):
+                try:
+                    cursor.execute(stmt)
+                except Exception as err:
+                    if 'Duplicate entry' not in str(err):
+                        pass
             conn.commit()
             cursor.close()
             conn.close()
+            _DB_INITIALIZED = True
             print("[+] MySQL schema initialized successfully.")
             return True
         except Exception as e:
@@ -449,6 +490,7 @@ def init_db():
             conn.commit()
             cursor.close()
             conn.close()
+            _DB_INITIALIZED = True
             print("[+] SQLite schema initialized successfully.")
             return True
         except Exception as e:

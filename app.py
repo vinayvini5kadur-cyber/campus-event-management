@@ -19,7 +19,7 @@ from flask import (
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
-from database import query_db, execute_db, init_db
+from database import query_db, execute_db, init_db, ensure_db_initialized
 from utils.qr_helper import generate_qr_token, generate_qr_code, generate_qr_base64
 
 app = Flask(__name__)
@@ -28,11 +28,18 @@ app.config.from_object(Config)
 # Enable ProxyFix for reverse-proxy deployments (Render, Nginx, Cloudflare)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-# Auto-initialize database on launch if not initialized
+# Auto-initialize database on launch if reachable
 try:
-    init_db()
+    ensure_db_initialized()
 except Exception as e:
     print(f"[!] Database auto-init notice: {e}")
+
+@app.before_request
+def initialize_database_before_request():
+    """Safely create any missing tables before handling incoming requests."""
+    if request.endpoint == 'static':
+        return
+    ensure_db_initialized()
 
 # ====================================================================
 # Authentication & Role-Based Access Control (RBAC) Helpers
