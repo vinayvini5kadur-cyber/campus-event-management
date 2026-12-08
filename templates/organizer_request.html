@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Request Organizer Access - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-7 col-xl-6">
+            <div class="card-modern shadow-lg overflow-hidden border-0">
+                <!-- Header Banner -->
+                <div class="p-4 text-center bg-indigo text-white position-relative overflow-hidden"
+                     style="background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);">
+                    <div class="kpi-icon-bubble bg-white bg-opacity-20 text-white mx-auto mb-3" style="width: 56px; height: 56px;">
+                        <i data-lucide="award" class="lucide-md"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1 text-white">Request Organizer Access</h4>
+                    <p class="small text-white-50 mb-0">Submit your name and Gmail address for administrator approval before creating an organizer account</p>
+                </div>
+
+                <div class="p-4 p-sm-5 bg-white">
+                    {% if checked_request %}
+                        {% if checked_request.status == 'Pending' %}
+                            <div class="alert alert-modern alert-warning mb-4">
+                                <i data-lucide="clock" class="lucide-md text-warning flex-shrink-0"></i>
+                                <div>
+                                    <div class="fw-bold">Request Status: Pending Admin Approval</div>
+                                    <div class="small">
+                                        Your request for <strong>{{ checked_request.email }}</strong> is currently awaiting administrator review.
+                                        You cannot create an organizer account until it is approved.
+                                    </div>
+                                </div>
+                            </div>
+                        {% elif checked_request.status == 'Rejected' %}
+                            <div class="alert alert-modern alert-danger mb-4">
+                                <i data-lucide="x-circle" class="lucide-md text-danger flex-shrink-0"></i>
+                                <div>
+                                    <div class="fw-bold">Request Status: Rejected</div>
+                                    <div class="small">
+                                        Your organizer access request for <strong>{{ checked_request.email }}</strong> was rejected by the administrator.
+                                        Organizer registration is blocked for this email.
+                                    </div>
+                                </div>
+                            </div>
+                        {% elif checked_request.status == 'Approved' %}
+                            <div class="alert alert-modern alert-success mb-4">
+                                <i data-lucide="check-circle-2" class="lucide-md text-success flex-shrink-0"></i>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">Request Approved!</div>
+                                    <div class="small mb-2">
+                                        Your request for <strong>{{ checked_request.email }}</strong> has been approved. You can now set your password.
+                                    </div>
+                                    <a href="{{ url_for('organizer_register', email=checked_request.email) }}" class="btn btn-sm btn-success rounded-pill px-3">
+                                        <i data-lucide="arrow-right" class="lucide-xs me-1"></i>Create Organizer Account
+                                    </a>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% elif checked_email %}
+                        <div class="alert alert-modern alert-info mb-4">
+                            <i data-lucide="info" class="lucide-md text-info flex-shrink-0"></i>
+                            <div class="small">
+                                No organizer access request was found for <strong>{{ checked_email }}</strong>. Submit the form below to request access.
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <!-- Submit Request Form -->
+                    <form method="POST" action="{{ url_for('organizer_request') }}">
+                        <div class="mb-3">
+                            <label for="name" class="form-label small fw-semibold text-muted">Full Name <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i data-lucide="user" class="lucide-xs"></i>
+                                </span>
+                                <input type="text"
+                                       class="form-control border-start-0 ps-0"
+                                       id="name"
+                                       name="name"
+                                       value="{{ name or '' }}"
+                                       placeholder="e.g. Prof. Ananya Rao"
+                                       required
+                                       autofocus>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label small fw-semibold text-muted">Gmail Address <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i data-lucide="mail" class="lucide-xs"></i>
+                                </span>
+                                <input type="email"
+                                       class="form-control border-start-0 ps-0"
+                                       id="email"
+                                       name="email"
+                                       value="{{ email or '' }}"
+                                       placeholder="yourname@gmail.com"
+                                       required>
+                            </div>
+                            <div class="form-text small text-muted">After approval, you must create your organizer account using this exact Gmail address.</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="department" class="form-label small fw-semibold text-muted">Department / Club</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i data-lucide="building-2" class="lucide-xs"></i>
+                                </span>
+                                <input type="text"
+                                       class="form-control border-start-0 ps-0"
+                                       id="department"
+                                       name="department"
+                                       value="{{ department or 'Computer Science' }}"
+                                       placeholder="e.g. Computer Science / Robotics Club">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3 shadow-sm d-inline-flex justify-content-center align-items-center gap-2 mb-4"
+                                style="background: #0F766E; border-color: #0F766E;">
+                            <i data-lucide="send" class="lucide-sm"></i>Submit Organizer Access Request
+                        </button>
+                    </form>
+
+                    <!-- Check Status / Complete Approved Setup -->
+                    <div class="p-3 rounded-3 border bg-light mb-4">
+                        <div class="small fw-bold text-dark mb-2 d-flex align-items-center gap-1">
+                            <i data-lucide="search-check" class="lucide-xs text-teal"></i>
+                            Already requested? Check approval status or create password
+                        </div>
+                        <form method="GET" action="{{ url_for('organizer_request') }}" class="d-flex gap-2">
+                            <input type="email"
+                                   class="form-control form-control-sm"
+                                   name="check_email"
+                                   value="{{ checked_email or '' }}"
+                                   placeholder="Enter your requested Gmail..."
+                                   required>
+                            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap px-3">
+                                Check Status
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="text-center pt-3 border-top">
+                        <p class="small text-muted mb-1">
+                            Looking for a student account?
+                            <a href="{{ url_for('register') }}" class="fw-semibold text-indigo text-decoration-none">Student Registration</a>
+                        </p>
+                        <p class="small text-muted mb-0">
+                            Already have an active account?
+                            <a href="{{ url_for('login') }}" class="fw-semibold text-indigo text-decoration-none">Sign In</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

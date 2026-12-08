@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}Create Organizer Account - Campus Event Platform{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-7 col-xl-6">
+            <div class="card-modern shadow-lg overflow-hidden border-0">
+                <!-- Header Banner -->
+                <div class="p-4 text-center text-white position-relative overflow-hidden"
+                     style="background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);">
+                    <div class="kpi-icon-bubble bg-white bg-opacity-20 text-white mx-auto mb-3" style="width: 56px; height: 56px;">
+                        <i data-lucide="shield-check" class="lucide-md"></i>
+                    </div>
+                    <h4 class="fw-bold mb-1 text-white">Organizer Account Setup</h4>
+                    <p class="small text-white-50 mb-0">Only administrator-approved Gmail addresses can create an organizer account</p>
+                </div>
+
+                <div class="p-4 p-sm-5 bg-white">
+                    {% if approved_request %}
+                        <!-- Approved Notice -->
+                        <div class="alert alert-modern alert-success mb-4">
+                            <i data-lucide="check-circle-2" class="lucide-md text-success flex-shrink-0"></i>
+                            <div class="small">
+                                <div class="fw-bold">Access Approved by Administrator</div>
+                                Your Gmail <strong>{{ approved_request.email }}</strong> is approved. Set your password below to activate your Organizer Dashboard.
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ url_for('organizer_register') }}">
+                            <!-- Locked Approved Email -->
+                            <div class="mb-3">
+                                <label for="email" class="form-label small fw-semibold text-muted">
+                                    Approved Gmail Address <span class="badge bg-success-subtle text-success ms-1">Locked</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-success">
+                                        <i data-lucide="lock" class="lucide-xs"></i>
+                                    </span>
+                                    <input type="email"
+                                           class="form-control border-start-0 ps-0 bg-light fw-semibold text-dark"
+                                           id="email"
+                                           name="email"
+                                           value="{{ approved_request.email }}"
+                                           readonly
+                                           required>
+                                </div>
+                                <div class="form-text small text-muted">Email cannot be changed; account must be created using your approved Gmail address.</div>
+                            </div>
+
+                            <!-- Full Name -->
+                            <div class="mb-3">
+                                <label for="name" class="form-label small fw-semibold text-muted">Full Name <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted">
+                                        <i data-lucide="user" class="lucide-xs"></i>
+                                    </span>
+                                    <input type="text"
+                                           class="form-control border-start-0 ps-0"
+                                           id="name"
+                                           name="name"
+                                           value="{{ name or approved_request.name }}"
+                                           required>
+                                </div>
+                            </div>
+
+                            <!-- Department & Phone -->
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-7">
+                                    <label for="department" class="form-label small fw-semibold text-muted">Department / Club</label>
+                                    <input type="text"
+                                           class="form-control"
+                                           id="department"
+                                           name="department"
+                                           value="{{ department or approved_request.department or 'Computer Science' }}">
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="phone" class="form-label small fw-semibold text-muted">Contact Phone</label>
+                                    <input type="tel"
+                                           class="form-control"
+                                           id="phone"
+                                           name="phone"
+                                           value="{{ phone or '' }}"
+                                           placeholder="Optional">
+                                </div>
+                            </div>
+
+                            <!-- Password & Confirm Password -->
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-6">
+                                    <label for="password" class="form-label small fw-semibold text-muted">Create Password <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light border-end-0 text-muted">
+                                            <i data-lucide="key" class="lucide-xs"></i>
+                                        </span>
+                                        <input type="password"
+                                               class="form-control border-start-0 ps-0"
+                                               id="password"
+                                               name="password"
+                                               placeholder="Min 6 characters"
+                                               required
+                                               minlength="6"
+                                               autofocus>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="confirm_password" class="form-label small fw-semibold text-muted">Confirm Password <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light border-end-0 text-muted">
+                                            <i data-lucide="check-circle-2" class="lucide-xs"></i>
+                                        </span>
+                                        <input type="password"
+                                               class="form-control border-start-0 ps-0"
+                                               id="confirm_password"
+                                               name="confirm_password"
+                                               placeholder="Repeat password"
+                                               required
+                                               minlength="6">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3 shadow-sm d-inline-flex justify-content-center align-items-center gap-2 mb-3"
+                                    style="background: #0F766E; border-color: #0F766E;">
+                                <i data-lucide="user-check" class="lucide-sm"></i>Create Organizer Account
+                            </button>
+                        </form>
+
+                    {% else %}
+                        {% if blocked_reason == 'Pending' %}
+                            <div class="alert alert-modern alert-warning mb-4">
+                                <i data-lucide="clock" class="lucide-md text-warning flex-shrink-0"></i>
+                                <div>
+                                    <div class="fw-bold">Registration Blocked: Pending Approval</div>
+                                    <div class="small">
+                                        The organizer request for <strong>{{ checked_email }}</strong> is still pending administrator review.
+                                        Please wait for an admin to approve your request before setting up your account.
+                                    </div>
+                                </div>
+                            </div>
+                        {% elif blocked_reason == 'Rejected' %}
+                            <div class="alert alert-modern alert-danger mb-4">
+                                <i data-lucide="shield-alert" class="lucide-md text-danger flex-shrink-0"></i>
+                                <div>
+                                    <div class="fw-bold">Registration Blocked: Request Rejected</div>
+                                    <div class="small">
+                                        The organizer request for <strong>{{ checked_email }}</strong> was rejected by the administrator.
+                                        You cannot create an organizer account.
+                                    </div>
+                                </div>
+                            </div>
+                        {% elif blocked_reason %}
+                            <div class="alert alert-modern alert-danger mb-4">
+                                <i data-lucide="lock" class="lucide-md text-danger flex-shrink-0"></i>
+                                <div>
+                                    <div class="fw-bold">Approval Required</div>
+                                    <div class="small">
+                                        No approved organizer request was found{% if checked_email %} for <strong>{{ checked_email }}</strong>{% endif %}.
+                                        Submit a request first and wait for admin approval.
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        <!-- Step 1: Verify Approved Gmail -->
+                        <p class="small text-muted mb-3">
+                            Enter the Gmail address you used when submitting your organizer access request. Only approved emails can proceed to password setup.
+                        </p>
+                        <form method="GET" action="{{ url_for('organizer_register') }}" class="mb-4">
+                            <div class="mb-3">
+                                <label for="verify_email" class="form-label small fw-semibold text-muted">Approved Gmail Address <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted">
+                                        <i data-lucide="mail" class="lucide-xs"></i>
+                                    </span>
+                                    <input type="email"
+                                           class="form-control border-start-0 ps-0"
+                                           id="verify_email"
+                                           name="email"
+                                           value="{{ checked_email or '' }}"
+                                           placeholder="yourname@gmail.com"
+                                           required
+                                           autofocus>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-indigo w-100 py-2 fw-semibold rounded-3 shadow-sm d-inline-flex justify-content-center align-items-center gap-2">
+                                <i data-lucide="shield-check" class="lucide-sm"></i>Verify Approval & Continue
+                            </button>
+                        </form>
+                    {% endif %}
+
+                    <div class="text-center pt-3 border-top">
+                        <p class="small text-muted mb-1">
+                            Haven't requested access yet?
+                            <a href="{{ url_for('organizer_request') }}" class="fw-semibold text-indigo text-decoration-none">Request Organizer Access</a>
+                        </p>
+                        <p class="small text-muted mb-0">
+                            Already created your account?
+                            <a href="{{ url_for('login') }}" class="fw-semibold text-indigo text-decoration-none">Sign In</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
